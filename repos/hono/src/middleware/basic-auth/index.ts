@@ -41,6 +41,7 @@ type BasicAuthOptions =
  * @param {Function} [options.verifyUser] - The function to verify user credentials.
  * @param {string | object | MessageFunction} [options.invalidUserMessage="Unauthorized"] - The invalid user message.
  * @param {Function} [options.onAuthSuccess] - Callback function called on successful authentication.
+ * @param {...{ username: string; password: string }} [users] - Additional user credentials.
  * @returns {MiddlewareHandler} The middleware handler function.
  * @throws {HTTPException} If neither "username and password" nor "verifyUser" options are provided.
  *
@@ -100,6 +101,12 @@ export const basicAuth = (
 
   if (usernamePasswordInOptions) {
     users.unshift({ username: options.username, password: options.password })
+  }
+
+  for (const user of users) {
+    if (typeof user.username !== 'string' || typeof user.password !== 'string') {
+      throw new Error('basic auth middleware requires "username" and "password" to be strings')
+    }
   }
 
   return async function basicAuth(ctx, next) {
