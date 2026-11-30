@@ -13,6 +13,7 @@ export default defineConfig({
       specifier: "./tools/lint/anti-slop-effect/index.ts",
     },
     { name: "landmines", specifier: "./tools/lint/landmines/index.ts" },
+    { name: "interfere", specifier: "@interfere/landmines" },
     { name: "io-boundary", specifier: "./tools/lint/io-boundary/index.ts" },
   ],
   options: {
@@ -50,6 +51,13 @@ export default defineConfig({
     "landmines/no-flake-masking-timeout": ["warn", { check: "timeout" }],
     "landmines/no-test-doubles": "warn",
     "landmines/no-unsignaled-poll": "error",
+    "interfere/no-cold-import-in-test": "error",
+    "interfere/no-conditional-expect": "error",
+    "interfere/no-elapsed-time-bound": "error",
+    "interfere/no-imported-mutation": "error",
+    "interfere/no-parameter-branch": "error",
+    "interfere/no-shared-signal": "error",
+    "interfere/no-silent-catch": "error",
     "io-boundary/decode-all-errors": [
       "error",
       {
@@ -118,6 +126,12 @@ export default defineConfig({
         "anti-slop/no-unknown-parameters": "off",
         "anti-slop/no-unsafe-dictionary-type": "off",
         "anti-slop/require-safety-comment-for-type-assertion": "off",
+      },
+    },
+    {
+      files: ["packages/load/**"],
+      rules: {
+        "typescript/no-unsafe-class-instance-assignment": "off",
       },
     },
     {

@@ -21,7 +21,7 @@ type ContractPathItem = Readonly<
   Partial<Record<HttpMethod, ContractOperation>>
 >;
 
-export interface Contract {
+interface Contract {
   readonly paths?: Readonly<Record<string, ContractPathItem>>;
   readonly servers?: readonly { readonly url: string }[];
 }

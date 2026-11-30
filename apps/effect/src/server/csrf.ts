@@ -11,7 +11,7 @@ const FORM_CONTENT_TYPE =
 const ASSUMED_CONTENT_TYPE = "text/plain";
 const FORBIDDEN = HttpServerResponse.text("Forbidden", { status: 403 });
 
-export interface CsrfRequest {
+interface CsrfRequest {
   readonly method: string;
   readonly headers: Readonly<Record<string, string | undefined>>;
 }

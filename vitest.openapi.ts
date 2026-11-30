@@ -1,9 +1,9 @@
-export interface OpenApiResponseLike {
+interface OpenApiResponseLike {
   readonly $ref?: string | undefined;
   readonly description?: string | undefined;
 }
 
-export interface OpenApiOperationLike {
+interface OpenApiOperationLike {
   readonly parameters?: readonly unknown[] | undefined;
   readonly requestBody?: unknown;
   readonly responses?:
@@ -26,7 +26,7 @@ export interface OpenApiPathItemLike {
     | undefined;
 }
 
-export interface OpenApiDocumentLike {
+interface OpenApiDocumentLike {
   readonly paths?:
     | Readonly<Record<string, OpenApiPathItemLike | undefined>>
     | undefined;

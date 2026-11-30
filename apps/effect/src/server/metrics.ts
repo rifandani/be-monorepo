@@ -58,7 +58,7 @@ export const bulkheadAttributes = (bulkhead: Bulkhead) => ({
   [ATTR_BULKHEAD]: bulkhead,
 });
 
-export type FailureKind = "timeout" | "rejected" | "upstream" | "defect";
+type FailureKind = "timeout" | "rejected" | "upstream" | "defect";
 
 const SERVER_ERROR_MIN = 500;
 

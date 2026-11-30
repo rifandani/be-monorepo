@@ -20,7 +20,7 @@ const FAULT_MESSAGES: ReadonlyMap<number, string> = new Map([
   [504, "Gateway Timeout"],
 ]);
 
-export type FailureClass = "refusal" | "fault" | "defect";
+type FailureClass = "refusal" | "fault" | "defect";
 
 export const failureClass = (status: number): FailureClass => {
   if (status >= REFUSAL_MIN && status <= REFUSAL_MAX) {

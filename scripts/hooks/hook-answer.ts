@@ -14,7 +14,7 @@ const decodePayload = Schema.decodeUnknownOption(
   { errors: "all" }
 );
 
-export interface HookAnswer {
+interface HookAnswer {
   readonly exitCode: number;
   readonly stderr: string;
   readonly stdout: string;

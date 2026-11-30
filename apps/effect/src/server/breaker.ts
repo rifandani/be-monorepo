@@ -31,11 +31,11 @@ export const CLOSED: BreakerState = BreakerState.Closed({ failures: 0 });
 
 export type Ticket = "call" | "probe";
 
-export type Outcome = "success" | "fault" | "refusal" | "interrupted";
+type Outcome = "success" | "fault" | "refusal" | "interrupted";
 
-export type BreakerStatus = "closed" | "open" | "half-open";
+type BreakerStatus = "closed" | "open" | "half-open";
 
-export type Decision =
+type Decision =
   | { readonly ticket: Ticket; readonly state: BreakerState }
   | {
       readonly ticket: undefined;

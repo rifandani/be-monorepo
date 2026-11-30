@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Metric } from "effect";
 import type { PROBES } from "./api.ts";
 import { Check, HealthReport, Unhealthy } from "./schema.ts";
 
-export interface ReadinessCheck {
+interface ReadinessCheck {
   readonly name: string;
   readonly verify: Effect.Effect<void, Error>;
 }

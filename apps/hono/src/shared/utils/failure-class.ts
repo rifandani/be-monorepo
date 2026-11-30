@@ -12,7 +12,7 @@ export const failureClass = (status: number): FailureClass => {
   return FAULT_STATUSES.has(status) ? "fault" : "defect";
 };
 
-export type FailureKind = "timeout" | "rejected" | "upstream" | "defect";
+type FailureKind = "timeout" | "rejected" | "upstream" | "defect";
 
 const SERVER_ERROR_MIN = 500;
 
