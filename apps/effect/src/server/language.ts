@@ -4,7 +4,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 const SUPPORTED_LANGUAGES = ["en", "id"] as const;
 export const FALLBACK_LANGUAGE = "en";
 
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 const QUERY_PARAM = "lang";
 const COOKIE = "language";

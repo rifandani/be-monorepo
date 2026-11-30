@@ -121,6 +121,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["packages/load/**"],
+      rules: {
+        "typescript/no-unsafe-class-instance-assignment": "off",
+      },
+    },
+    {
       files: ["apps/effect/**"],
       rules: {
         "anti-slop-effect/require-scoped-resource": "error",

@@ -3,7 +3,8 @@ import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import {
   resourceFromAttributes,
-  envDetector,
+  resourceAttributesEnvDetector,
+  serviceNameEnvDetector,
   hostDetector,
   osDetector,
   serviceInstanceIdDetector,
@@ -37,7 +38,8 @@ const sdk = new NodeSDK({
     }),
   ],
   resourceDetectors: [
-    envDetector,
+    resourceAttributesEnvDetector,
+    serviceNameEnvDetector,
     hostDetector,
     osDetector,
     serviceInstanceIdDetector,

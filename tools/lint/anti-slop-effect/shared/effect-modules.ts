@@ -18,7 +18,7 @@ export function resolveIdentifier(
   return null;
 }
 
-export type EffectModule =
+type EffectModule =
   | "Context"
   | "Effect"
   | "Layer"
@@ -167,7 +167,7 @@ export function moduleCallName(
     : null;
 }
 
-export interface ServiceClass {
+interface ServiceClass {
   readonly node: ESTree.Class;
   readonly name: string | null;
   readonly options: ESTree.ObjectExpression | null;
