@@ -1,169 +1,216 @@
-name: CI
-
+name: ci
 on:
   push:
-    branches:
-      - main
+    branches: [main, next]
+    paths-ignore:
+      - 'adapters/**'
   pull_request:
-    branches:
-      - main
+    branches: ['*']
+    paths-ignore:
+      - 'adapters/**'
+      - 'docs/**'
+      - '.vscode/**'
+      - 'README.md'
+      - '.gitignore'
+      - 'LICENSE'
 
-env:
-  FORCE_COLOR: "1"
+permissions:
+  contents: read
 
 jobs:
-  sherif:
+  coverage:
+    name: 'Coverage'
+    runs-on: ubuntu-latest
+    needs:
+      - main
+      - bun
+      - deno
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: ./coverage
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        with:
+          fail_ci_if_error: true
+          directory: ./coverage
+
+  main:
+    name: 'Main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: QuiiBz/sherif@v1
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          # Effect's OpenTelemetry adapter requires SDK 2.x. Hono uses SDK 3.x.
-          args: >-
-            -i @opentelemetry/exporter-metrics-otlp-http -i @opentelemetry/exporter-trace-otlp-http -i @opentelemetry/sdk-metrics
-
-  secrets:
-    name: Secret detection
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+          node-version-file: '.tool-versions'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          fetch-depth: 0
-
-      - name: Install gitleaks
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm run check
+      - run: pnpm run editorconfig-checker -format github-actions
         env:
-          GITLEAKS_VERSION: "8.30.1"
-        run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: pnpm run build
+      - run: pnpm run test
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: coverage-main
+          path: coverage/
 
-      # git-subtree squash commits store trees without the `repos/` prefix, so
-      # the `.gitleaks.toml` path allowlist cannot cover them. Exclude those
-      # commits from the history walk; HEAD paths under `repos/` stay allowlisted.
-      - name: Detect secrets
-        run: |
-          mapfile -t SQUASH < <(git rev-list --grep="^Squashed 'repos/" HEAD)
-          if ((${#SQUASH[@]})); then
-            gitleaks detect --source . --verbose --redact --exit-code 1 \
-              --log-opts="HEAD --not ${SQUASH[*]}"
-          else
-            gitleaks detect --source . --verbose --redact --exit-code 1
-          fi
-
-  # PR-scoped dead code / complexity / duplication / styling gate (new-only).
-  # https://docs.fallow.tools/cli/audit · https://docs.fallow.tools/integrations/ci
-  fallow:
+  jsr-dry-run:
+    name: "Checking if it's valid for JSR"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
-        uses: actions/checkout@v7
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2
         with:
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+          deno-version-file: '.tool-versions'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version-file: .node-version
-
-      - name: Install bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install deps and disallow changes to lockfile
-        run: bun ci
-
-      - name: Fallow all checks
-        uses: fallow-rs/fallow@v3
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          # command: audit
-          # gate: new-only
-          dupes-mode: semantic
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm dlx jsr publish --dry-run
 
-  lint-typecheck:
+  deno:
+    name: 'Deno'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
-        uses: actions/checkout@v7
-
-      - name: Install bun and disallow changes to lockfile
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2
         with:
-          bun-version: latest
+          deno-version-file: '.tool-versions'
+      - run: env NAME=Deno deno test --coverage=coverage/raw/deno-runtime --allow-read --allow-env --allow-write --allow-net -c runtime-tests/deno/deno.json runtime-tests/deno
+      - run: deno test -c runtime-tests/deno-jsx/deno.precompile.json --coverage=coverage/raw/deno-precompile-jsx runtime-tests/deno-jsx
+      - run: deno test -c runtime-tests/deno-jsx/deno.react-jsx.json --coverage=coverage/raw/deno-react-jsx runtime-tests/deno-jsx
+      - run: grep -R '"url":' coverage | grep -v runtime-tests | sed -e 's/.*file:..//;s/.,//' | xargs deno cache --unstable-sloppy-imports
+      - run: deno coverage --lcov > coverage/deno-runtime-coverage-lcov.info
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: coverage-deno
+          path: coverage/
 
-      - name: Install deps
-        run: bun ci
-
-      - name: Lint and typecheck
-        run: bun lint-typecheck
-
-  typerange:
+  bun:
+    name: 'Bun'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version-file: .node-version
-
-      - name: Install bun
-        uses: oven-sh/setup-bun@v2
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          bun-version: 1.4.0
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm run test:bun
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: coverage-bun
+          path: coverage/
 
-      - name: Install deps and disallow changes to lockfile
-        run: bun ci
+  bun-windows:
+    name: 'Bun - Windows'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm run test:bun
 
-      - name: Typerange
-        run: bun typerange
-
-  unit:
+  fastly:
+    name: 'Fastly Compute'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version-file: .node-version
-
-      - name: Install bun
-        uses: oven-sh/setup-bun@v2
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          bun-version: latest
-
-      - name: Install deps
-        run: bun ci
-
-      - name: Prepare env file
-        env:
-          HONO_ENV_FILE: ${{ secrets.HONO_ENV_FILE }}
-        run: |
-          if [ -n "$HONO_ENV_FILE" ]; then
-            echo "$HONO_ENV_FILE" > apps/hono/.env.dev
-          else
-            cp apps/hono/.env.example apps/hono/.env.dev
-          fi
-
-      - name: Run vitest tests with coverage
-        run: bun run test:cov
-
-      - name: Publish coverage summary
-        if: always()
-        run: |
-          {
-            echo '```'
-            cat coverage/vitest/summary.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Save coverage report as artifact
-        uses: actions/upload-artifact@v7
-        if: always()
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          name: unit-coverage-report
-          path: coverage/vitest
-          retention-days: 3
+          node-version-file: '.tool-versions'
+      - run: pnpm run build
+      - run: pnpm run test:fastly
+
+  node:
+    name: 'Node.js v${{ matrix.node }}'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['20.x', '22.x', '24.x']
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm run build
+      - run: pnpm run test:node
+
+  workerd:
+    name: 'workerd'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: '.tool-versions'
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          cache: true
+          run_install: true
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: '.tool-versions'
+      - run: pnpm run build
+      - run: pnpm run test:workerd
+
+  perf-measures-check-on-main:
+    name: 'Type & Bundle size Check on Main'
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: ./.github/actions/perf-measures
+        with:
+          target-ref: 'main'
