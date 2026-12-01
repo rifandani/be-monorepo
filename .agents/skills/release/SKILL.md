@@ -38,7 +38,7 @@ Abort unless every check passes:
 
 Run `bun cs:v`.
 
-**Done when:** pending changeset files are consumed, each fixed package's `package.json` `version` equals the same `next`, and each of `apps/hono`, `packages/core`, `packages/typescript-config` has a `CHANGELOG.md` whose newest heading includes `next`.
+**Done when:** pending changeset files are consumed, each fixed package's `package.json` `version` equals the same `next`, and each of `apps/*`, and `packages/*` has a `CHANGELOG.md` whose newest heading includes `next`.
 
 ### 3. Mirror root
 
