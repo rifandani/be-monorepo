@@ -1,5 +1,11 @@
 # @workspace/hono
 
+## 1.2.0
+
+### Minor Changes
+
+- Add one capability contract and a resilience policy, with lint rules that enforce them. Adopt rat-stack lint rules, lint cleanup, runtime validation, test hardening, property-based tests, and dependency bumps (Node 26.13.1).
+
 ## 1.1.1
 
 ### Patch Changes
