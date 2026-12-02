@@ -1,6 +1,6 @@
 ---
 name: getting-started
-description: Turn a new fork or clone of this boilerplate into your own project. Renames the template placeholders, then guides the GitHub setup.
+description: Turn a new fork or clone of this boilerplate into your own project. Renames the template placeholders, rewrites product.md for your product, then guides the GitHub setup.
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ Get these values. Find a default for each one before you ask.
 | Licence | Keep `LICENSE` with the new author as the holder |
 | Docs site | No docs site: remove the Mintlify badge |
 
-If `origin` is still `rifandani/be-monorepo`, the user did not make a repository yet. Ask for `<owner>/<repo>`, and tell the user that step 5 needs the repository.
+If `origin` is still `rifandani/be-monorepo`, the user did not make a repository yet. Ask for `<owner>/<repo>`, and tell the user that step 6 needs the repository.
 
 **Done when:** you showed all the values in one summary and the user approved the summary.
 
@@ -37,10 +37,10 @@ For an app that the user does not keep: show the user the list of what you will 
 Then do the sweep:
 
 ```bash
-git grep -n -I -E "be-monorepo|rifandani|Rifandani|vaandani" -- ':!repos' ':!bun.lock' ':!.agents/skills/getting-started'
+git grep -n -I -E "be-monorepo|rifandani|Rifandani|vaandani" -- ':!repos' ':!bun.lock' ':!.agents/skills/getting-started' ':!product.md'
 ```
 
-The sweep is the completion test, and the tables are a map of the known places. Replace each result that is not in a table also.
+The sweep is the completion test, and the tables are a map of the known places. Replace each result that is not in a table also. The sweep skips `product.md`, because step 4 rewrites it.
 
 **Done when:** the sweep shows only the lines that the user decided to keep, and you told the user each of these lines.
 
@@ -50,7 +50,13 @@ Go through each item in the "Decisions" sections of the same files. For each ite
 
 **Done when:** each item has an answer from the user.
 
-## 4. Verify
+## 4. Write the product
+
+Read [PRODUCT.md](PRODUCT.md). Interview the user about each section of the root `product.md`, then rewrite the file.
+
+**Done when:** each section has the user's answer or is recorded as open, the sweep finds nothing in `product.md`, each link in `product.md` goes to a file that exists, and the user approved the full file.
+
+## 5. Verify
 
 ```bash
 bun install
@@ -60,12 +66,12 @@ This command also installs the husky git hooks (the `prepare` script). Then run 
 
 **Done when:** the install, the lint, the type checks and the tests are all green.
 
-## 5. Set up GitHub
+## 6. Set up GitHub
 
 Do the "GitHub" section of [ROOT.md](ROOT.md), one item at a time. Each item changes the user's GitHub repository. Show the exact `gh` command or the exact settings path, and run a command only after the user approves that command. For a secret, the user runs the command, so that the value stays out of this conversation.
 
 **Done when:** each item is done, or the user decided to skip it. Give the user the list of skipped items.
 
-## 6. Clean up
+## 7. Clean up
 
-This skill is for one use. Ask the user for approval to delete `.agents/skills/getting-started/` and the "Getting Started" section of the root `README.md`. Then give a summary: the values that you changed, the decisions, and the GitHub items that stay open.
+This skill is for one use. Ask the user for approval to delete `.agents/skills/getting-started/` and the "Getting Started" section of the root `README.md`. Then give a summary: the values that you changed, the decisions, the `product.md` sections that stay open, and the GitHub items that stay open.
