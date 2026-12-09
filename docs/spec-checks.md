@@ -17,6 +17,14 @@ cd apps/effect/src/server
 npx everystate -config CircuitBreaker.racy-admit.broken.cfg CircuitBreaker.tla
 ```
 
+## Broken Configs of the Circuit Breaker
+
+| Config | Guard turned off | Must fail on |
+| --- | --- | --- |
+| `CircuitBreaker.short-cooldown.broken.cfg` | `Cooldown = Timeout` | `NoLateResultInNewPeriod`: a call of w2 starts, w1 trips the breaker, the cooldown ends at the same tick as the timeout of w2, the Probe Call of w1 closes the breaker, then w2 settles in the new period |
+| `CircuitBreaker.no-timeout.broken.cfg` | `Bounded = FALSE`: a call outside `withOutboundTimeout` | `NoLateResultInNewPeriod`: the same story, but the call of w2 waits for longer than the cooldown |
+| `CircuitBreaker.racy-admit.broken.cfg` | `AtomicAdmit = FALSE`: `Ref.get`, then `Ref.set` | `AtMostOneProbe`: after the cooldown, w1 and w2 both read Open, and both write Half-open with a `probe` ticket |
+
 ## Read a counterexample
 
 Tell the trace as a short story in the words of the code. `short-cooldown` (Cooldown = Timeout = 2):

@@ -4,14 +4,15 @@ status: accepted
 
 # Follow the default Bulletproof boundaries
 
-Use Fallow's built-in `bulletproof` preset and move source files to its default folders. Keep its default zones and import rules. This requires changes to the source structure, but it lets the preset enforce the intended architecture without custom zones that preserve the old structure.
+We use the built-in `bulletproof` preset of fallow with its default zones and import rules, and we moved the source files to its folders. Custom zones that keep the old structure would let the old dependencies stay.
 
-`app` composes features and server infrastructure. Each `features/<name>` folder owns one feature and can import from `server` and `shared`. `server` can import from `shared`. `shared` cannot import from the other zones. Features cannot import from each other.
+- `app` composes features and server infrastructure.
+- Each `features/<name>` owns one feature. It can import from `server` and `shared`, but not from another feature.
+- `server` can import from `shared`.
+- `shared` imports from no other zone.
 
-Add checks that fail on boundary violations. Refactor invalid dependencies instead of adding rule exceptions to make the checks pass.
+This applies to both apps and to `packages/load`. Each analyzed source file must be in a zone. Only named config files and external test folders can be outside. The root command and CI run the boundary check of each workspace. When a check fails, change the dependency. Do not add an exception to the rules.
 
-Apply this structure to both API apps and the load-test package. Require every analyzed source file to match a default zone. Only named config files and external test folders can remain unmatched. Run each workspace's boundary check from the root command and CI.
-
-Hono's server infrastructure owns the Better Auth instance; its auth feature owns route registration. Effect's app composition binds health handlers and supplies probe policy to server infrastructure.
+Examples of the split: in Hono, `server` owns the Better Auth instance and the auth feature registers the routes. In Effect, `app` binds the health handlers and gives the probe policy to `server`.
 
 Reference: [Fallow architecture boundaries](https://fallow.tools/docs/analysis/boundaries/).
