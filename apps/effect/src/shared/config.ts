@@ -9,7 +9,7 @@ export const APP_URL = Config.URL("PORTLESS_URL").pipe(
 
 export const PORT = Config.Port("PORT").pipe(Config.withDefault(3000));
 
-export const Capacity = Schema.Int.check(Schema.isGreaterThan(0)).pipe(
+const Capacity = Schema.Int.check(Schema.isGreaterThan(0)).pipe(
   Schema.brand("Capacity")
 );
 
