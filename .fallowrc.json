@@ -15,7 +15,8 @@
         "oxfmt.config.ts",
         "stryker.config.mjs",
         "scripts/security/sarif-severity-gate.ts",
-        "scripts/hooks/block-git-hook-bypass.ts"
+        "scripts/hooks/block-git-hook-bypass.ts",
+        "scripts/spec/check-spec.ts"
       ],
       "rules": {
         "unused-files": "off"
@@ -39,6 +40,7 @@
     "@stryker-mutator/core",
     "@stryker-mutator/vitest-runner",
     "@opentelemetry/semantic-conventions",
-    "msw"
+    "msw",
+    "everystate"
   ]
 }

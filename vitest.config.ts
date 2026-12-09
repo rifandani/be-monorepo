@@ -25,6 +25,8 @@ export default defineConfig({
         "tools/lint/comment-directive.ts",
         "scripts/hooks/*.ts",
         "scripts/security/severity-band.ts",
+        "scripts/spec/check-spec-core.ts",
+        "scripts/spec/spec-files.ts",
       ],
       exclude: [
         "**/*.test.ts",

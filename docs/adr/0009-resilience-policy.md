@@ -224,6 +224,7 @@ Each breaker has a readiness check, `breaker.readiness`, with the name `circuit:
 
 - The pure state-transition core (`admit`, `settle`, `statusAt`) is in `apps/effect/src/server/breaker.ts`. The property tests in `src/server/breaker.test.ts` generate histories of calls, results and waits ([ADR-0005](./0005-property-based-tests.md)). They check these rules: an open breaker rejects each call before the cooldown ends; not more than one probe is in flight; the closed count stays below the threshold; the breaker opens after exactly the threshold of consecutive faults; and after the cooldown, one successful probe closes it.
 - The Effect wrapper (`makeBreaker`, `CircuitOpen`) has its tests in the same file. They use `TestClock` for the cooldown.
+- The Design Spec `apps/effect/src/server/CircuitBreaker.tla` checks each order of concurrent calls at small bounds: not more than one Probe Call, and no late result in a new Closed period (the cooldown rule above). `bun run check:spec` runs it on each PR, and the property test "the breaker against CircuitBreaker.tla" checks that `admit` and `settle` take only the steps that it allows. See [ADR-0012](./0012-spec-checks-use-everystate.md).
 - The route test is in `apps/effect/tests/breaker.test.ts`. It trips the breaker through the full middleware chain. Then it examines that the next request gets `503` with `Retry-After`, that the dependency gets no call, and that the readiness probe reports `circuit:payments` as `fail`.
 
 ## Golden signals: saturation and failed work
