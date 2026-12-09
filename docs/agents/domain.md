@@ -17,7 +17,9 @@ Multi-context repo:
 ```
 /
 ├── GLOSSARY-MAP.md
-├── docs/adr/                          ← system-wide decisions
+├── docs/
+│   ├── GLOSSARY.md                    ← Engineering Practice
+│   └── adr/                           ← system-wide decisions
 ├── apps/
 │   ├── effect/
 │   │   ├── GLOSSARY.md
