@@ -30,16 +30,9 @@ Open your agent and run: `/getting-started set up this repo`
 
 ### Observability
 
-- [`grafana/otel-lgtm` docker](https://github.dev/grafana/docker-otel-lgtm/)
-- [Grafana Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/)
-- [Grafana Tempo](https://grafana.com/docs/grafana/latest/datasources/tempo/)
-- [Grafana Loki](https://grafana.com/docs/grafana/latest/datasources/loki/)
-- [Grafana Pyroscope](https://grafana.com/docs/grafana/latest/datasources/pyroscope/)
+- [Maple](https://maple.dev/docs.md) is the Telemetry Backend ([ADR-0011](./docs/adr/0011-maple-is-the-telemetry-backend.md)).
 
-To check the traces and metrics in the local Grafana dashboard, run the `grafana/otel-lgtm` container. This will spin up a OpenTelemetry backend including Prometheus (metrics database), Tempo (traces database), Loki (logs database), and Pyroscope (profiling database). Login to dashboard at `http://localhost:3111` with credentials:
-
-- Username: `admin`
-- Password: `admin`
+Install it one time with `brew install Makisuo/tap/maple`, then run `bun maple:start`. Open the dashboard at `http://127.0.0.1:4318`, or query it with the `maple` CLI. The steps are in [`docs/observability.md`](./docs/observability.md).
 
 ### Security
 
