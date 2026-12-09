@@ -28,6 +28,7 @@ The **portless name** of an app is `<app>.<project>` (for example `hono.acme-api
 - `.github/SECURITY.md`: the contacts and owners that replace "Application lead" and "Infrastructure".
 - `.github/CONTRIBUTING.md` and `.github/CODE_OF_CONDUCT.md`: the contact. `CONTRIBUTING.md` refers to ESLint, but this repository uses oxlint and oxfmt (`bun lint`). Correct this text.
 - `.github/security/sca-allowlist.json`: each entry has an `expires` date. When the date is past, the SCA gate fails. Show each entry to the user. The user keeps the entry, or removes it.
+- Production telemetry: the user self-hosts Maple (the "Production" section of `docs/observability.md`), sends OTLP to another backend (only the env values change), or records this item as open. Replace `telemetry.example.com` in `docs/observability.md` with the user's host, or leave it as an example.
 - `GLOSSARY-MAP.md`, `apps/*/GLOSSARY.md` and the `docs/adr/` folders: they describe the template. For each ADR, the user keeps the decision or removes it. Then offer `/domain-modeling` to add the terms of the user's domain.
 
 ## GitHub

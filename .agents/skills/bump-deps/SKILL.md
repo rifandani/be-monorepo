@@ -80,7 +80,7 @@ Loop until all green, in parallel/subagent:
 
 1. `bun lint` (it also type-checks)
 2. `bun test:cov`
-3. Boot each app on Node and hit one route, then stop it: `bun effect node:start` → `curl localhost:$PORT/health/ready`, `bun hono node:start` → `curl localhost:$PORT/openapi`. Both must answer `200`. There is no build step to stand in for this any more — since ADR-0003 the apps run their own `.ts`, so a wrong import specifier fails at startup and gate 1 will not catch it.
+3. Boot each app on Node and hit one route, then stop it: `bun effect node:start` → `curl localhost:$PORT/health/ready`, `bun hono node:start` → `curl localhost:$PORT/openapi`. Both must answer `200`. There is no build step to stand in for this any more — since ADR-0003 the apps run their own `.ts`, so a wrong import specifier fails at startup and gate 1 will not catch it. Run `bun maple:start` first `docs/observability.md`: after each request, `maple traces --service <app package name> --since 5m` must show its span. No test covers the OTLP export, so an `effect` or `@opentelemetry/*` bump can stop the telemetry and still pass gates 1 and 2.
 4. `bun audit:sca`
 5. `bun check:all`
 

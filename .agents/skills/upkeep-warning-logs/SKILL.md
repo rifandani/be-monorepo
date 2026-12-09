@@ -18,6 +18,7 @@ Capture fresh logs before edits:
 
 - **Browser apps:** attach log collection before navigation. Capture console warnings and errors, uncaught exceptions, and unhandled rejections. Exercise the coverage list and inspect failed network requests for related causes. Collect the dev server's terminal logs too. Where a local production preview is supported, check that mode as well.
 - **Other runtimes:** capture terminal or platform logs during startup and the selected commands or interactions. Include stderr, process failures, and unhandled asynchronous failures.
+- **Telemetry:** an app that exports OTLP also sends its logs to the Telemetry Backend. Start it before the run, then query the run window for `warn` and `error` records `docs/observability.md`. Each record carries its trace id, so `maple trace <id>` gives the span that emitted it. An export failure while the backend is stopped is a missing local service.
 - **Builds:** run each applicable build command. Save stdout, stderr, and the actual build exit status. A successful exit can still contain warnings. Keep the original diagnostics available when wrappers shorten or filter output.
 
 Group repeated messages by cause. For each finding, record its source, diagnostic, trigger or command, affected code, and whether it existed before the edits. Separate application defects from expected handled failures, dependency diagnostics, browser-extension noise, and missing local services. Use evidence for each classification.
