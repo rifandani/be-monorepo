@@ -11,7 +11,6 @@ build
 .next
 out
 stats.html
-docker/otel-lgtm
 .vitest-attachments
 .vitest-reports
 .stryker-tmp

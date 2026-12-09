@@ -4,6 +4,11 @@ status: accepted
 
 # Observability is an Effect layer, not a preload
 
+> **Amended by root [ADR-0011](../../../../docs/adr/0011-maple-is-the-telemetry-backend.md)
+> (2026-12-09).** The layer is now `Otlp.layer` from `effect/observability`, not
+> `@effect/opentelemetry`'s `NodeSdk.layer`. The decision of this ADR (a layer, not a
+> preload) stays. The paragraphs below that name `NodeSdk` describe the first version.
+
 `apps/effect` installs OpenTelemetry as `@effect/opentelemetry`'s `NodeSdk.layer`,
 provided by the two entrypoints, and **not** as a preloaded `NodeSDK` the way
 `apps/hono` does (`src/instrumentation.ts`, loaded through `--preload` / `--import` in
@@ -95,12 +100,12 @@ this app has no reason to install — so the barrel import fails at startup with
   exporters would read `OTEL_EXPORTER_OTLP_ENDPOINT` from `process.env` themselves, and a
   missing or misspelled value would be silent — spans dropped, no error. As a `Config` it
   is a `ConfigError` at startup, which is the property `src/config.ts` exists to hold.
-  Everything else is left to the SDK's own env handling, and the resource attributes come
+  Since ADR-0011 the optional `OTEL_EXPORTER_OTLP_HEADERS` is a `Config` too, and the resource attributes come
   from `src/metadata.ts` (that is, `package.json`) rather than being re-declared.
-- **`OtelLogger` reports trace ids as attributes, not as the log record's native trace
-  context.** Grafana's Loki → Tempo jump therefore needs a derived field named `traceId`.
-  Forking a vendored release-candidate module to set the native field is not worth a
-  datasource configuration line.
+- **~~`OtelLogger` reports trace ids as attributes, not as the log record's native trace
+  context.~~** Replaced by [ADR-0011](../../../../docs/adr/0011-maple-is-the-telemetry-backend.md):
+  `OtlpLogger` from `effect/observability` sets the native `traceId` and `spanId`, so a
+  log links to its trace with no derived field.
 
 ## Vocabulary
 

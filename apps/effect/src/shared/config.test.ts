@@ -1,13 +1,16 @@
+import { inspect } from "node:util";
+
 import { assert, describe, it } from "@effect/vitest";
-import { Cause, ConfigProvider, Effect, Exit } from "effect";
+import { Cause, ConfigProvider, Effect, Exit, Redacted } from "effect";
 
 import {
   MAX_IN_FLIGHT_PROBES,
   MAX_IN_FLIGHT_REQUESTS,
   OTEL_EXPORTER_OTLP_ENDPOINT,
-  OTEL_LOG_LEVEL,
+  OTEL_EXPORTER_OTLP_HEADERS,
   readAll,
 } from "./config.ts";
+import { toHeaderRecord } from "./otlp-headers.ts";
 
 const withEnv =
   (env: Record<string, string>) =>
@@ -28,10 +31,13 @@ describe(readAll, () => {
   it.effect("reports both wrong variables in one run", () =>
     Effect.gen(function* twoWrong() {
       const exit = yield* Effect.exit(
-        readAll({ OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_LOG_LEVEL }).pipe(
+        readAll({
+          OTEL_EXPORTER_OTLP_ENDPOINT,
+          OTEL_EXPORTER_OTLP_HEADERS,
+        }).pipe(
           withEnv({
             OTEL_EXPORTER_OTLP_ENDPOINT: "not a url",
-            OTEL_LOG_LEVEL: "LOUD",
+            OTEL_EXPORTER_OTLP_HEADERS: "Authorization",
           })
         )
       );
@@ -45,7 +51,9 @@ describe(readAll, () => {
         )
       );
       assert.isTrue(
-        messages.some((message) => message.includes("OTEL_LOG_LEVEL"))
+        messages.some((message) =>
+          message.includes("OTEL_EXPORTER_OTLP_HEADERS")
+        )
       );
     })
   );
@@ -67,14 +75,37 @@ describe(readAll, () => {
       const values = yield* readAll({
         MAX_IN_FLIGHT_PROBES,
         MAX_IN_FLIGHT_REQUESTS,
-        OTEL_LOG_LEVEL,
-      }).pipe(withEnv({ MAX_IN_FLIGHT_PROBES: "4", OTEL_LOG_LEVEL: "WARN" }));
+      }).pipe(withEnv({ MAX_IN_FLIGHT_PROBES: "4" }));
 
       assert.deepStrictEqual(values, {
         MAX_IN_FLIGHT_PROBES: 4,
         MAX_IN_FLIGHT_REQUESTS: 256,
-        OTEL_LOG_LEVEL: "WARN",
       });
+    })
+  );
+});
+
+describe("the OTLP headers config", () => {
+  it.effect("should send no headers when the value is not set", () =>
+    Effect.gen(function* notSet() {
+      const { headers } = yield* readAll({
+        headers: OTEL_EXPORTER_OTLP_HEADERS,
+      }).pipe(withEnv({}));
+
+      assert.deepStrictEqual(toHeaderRecord(Redacted.value(headers)), {});
+    })
+  );
+
+  it.effect("should never show the ingest key when the value is printed", () =>
+    Effect.gen(function* hidden() {
+      const { headers } = yield* readAll({
+        headers: OTEL_EXPORTER_OTLP_HEADERS,
+      }).pipe(
+        withEnv({ OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20abc123" })
+      );
+
+      assert.notInclude(inspect(headers), "abc123");
+      assert.notInclude(JSON.stringify(headers), "abc123");
     })
   );
 });

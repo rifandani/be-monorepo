@@ -1,6 +1,7 @@
 import type { Layer as LayerType } from "effect";
 import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/http";
+import { FetchHttpClient, HttpRouter } from "effect/http";
+import { OtlpSerialization } from "effect/observability";
 
 import { observability } from "#server/observability.ts";
 import { APP_TITLE, APP_URL, readAll } from "#shared/config.ts";
@@ -21,5 +22,7 @@ export const main = <A, E, R>(platform: LayerType.Layer<A, E, R>) =>
       Layer.provide(tracerDisabledForProbes),
       Layer.merge(Layer.effectDiscard(banner))
     ),
-    observability
+    observability.pipe(
+      Layer.provide([OtlpSerialization.layerProtobuf, FetchHttpClient.layer])
+    )
   );

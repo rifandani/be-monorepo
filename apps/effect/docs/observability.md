@@ -1,18 +1,21 @@
 # Observability
 
-Decisions and rejected alternatives: [`docs/adr/0002`](./adr/0002-observability-is-an-effect-layer-not-a-preload.md).
+Decisions and rejected alternatives: [`docs/adr/0002`](./adr/0002-observability-is-an-effect-layer-not-a-preload.md) and the root [ADR-0011](../../../docs/adr/0011-maple-is-the-telemetry-backend.md). The app sends OTLP over HTTP (protobuf) with the exporters in `effect/observability` to `OTEL_EXPORTER_OTLP_ENDPOINT`. In development, that is Maple Local: see [`docs/observability.md`](../../../docs/observability.md) for how to start it and how to query it with the `maple` CLI.
 
 ## Signals
 
 - **Traces** — `HttpMiddleware.tracer` opens a server span per request, honours inbound `traceparent`. `Effect.fn("Name")` spans nest under it.
-- **Metrics** — two:
+- **Metrics**:
 
-  | Metric | Type | Attributes | Module |
-  | --- | --- | --- | --- |
-  | `http.server.request.duration` | histogram, **seconds** | `http.request.method`, `http.response.status_code` | `src/server/metrics.ts` |
-  | `health.probe.result` | counter | `probe`, `outcome` | `src/features/health/service.ts` |
+  | Metric | Type | Module |
+  | --- | --- | --- |
+  | `http.server.request.duration` | histogram, **seconds** | `src/server/metrics.ts` |
+  | `http.server.active_requests` | counter | `src/server/metrics.ts` |
+  | `http.server.failed_requests` | counter | `src/server/metrics.ts` |
+  | `http.server.admission.rejections` | counter, with `bulkhead` | `src/server/metrics.ts` |
+  | `health.probe.result` | counter, with `probe` and `outcome` | `src/features/health/service.ts` |
 
-- **Logs** — `OtelLogger` turns every `Effect.log*` into an OTLP record, with `traceId`, `spanId` and every `Effect.annotateLogs` annotation attached. So `requestId` and the trace id land on one record; correlation needs no code.
+- **Logs** — `OtlpLogger` turns every `Effect.log*` into an OTLP record. The record has the native `traceId` and `spanId` of its span and every `Effect.annotateLogs` annotation. The terminal also shows each line, because the OTLP logger is added to the existing loggers. So `requestId` and the trace id land on one record; correlation needs no code.
 
 ## Gotchas
 

@@ -70,10 +70,10 @@ Other layers we still reject:
 | `apps/hono/src/core/{constants,types}/**` | The same in the app: prompt-string data, the env schema, types |
 | `apps/hono/src/db/**` | Thin pool wrapper plus a declarative drizzle schema |
 | `apps/hono/src/auth/utils/**` | better-auth configuration |
-| `apps/hono/src/core/utils/evlog.ts` | evlog drain configuration |
+| `apps/hono/src/server/observability/evlog.ts` | evlog drain configuration |
 | `apps/hono/src/{bun,node,instrumentation}.ts` | Process bootstrap; importing them starts a server or an OTel SDK |
 | `apps/effect/src/{bun,node,main}.ts` | The same: importing an entrypoint calls `Layer.launch` and binds a port, and `main.ts` is the composition they share |
-| `apps/effect/src/observability.ts` | Declarative OTLP exporter and layer configuration; only the two entrypoints read it, and importing it constructs exporters |
+| `apps/effect/src/server/observability.ts` | Declarative OTLP layer configuration; only `main.ts` reads it, and its layer sends to the Telemetry Backend ([ADR-0011](./0011-maple-is-the-telemetry-backend.md)) |
 | `apps/hono/src/routes/middlewares/auth.ts` | **Conditional** — see below |
 
 `apps/effect/src/server/http.ts` is **not** excluded, although the nearest hono bootstrap files are. It starts nothing: it is `Layer` composition, and `Config` resolves in the layer and not at import. `tests/app.test.ts` therefore builds it with `HttpRouter.toWebHandler` and asserts each mount point. `apps/effect/src/config.ts` does get a row: it holds declarative `Config` values that only `node.ts` and `bun.ts` read, so it is outside the gate on the same grounds as hono's `constants/**`, which the `apps/*/src/**/constants/**` glob covers. `apps/effect/src/metadata.ts` needs no row — the API description imports it, so the endpoint tests execute it.

@@ -38,7 +38,7 @@ A **coding agent** does the work for these two users. Problem: the agent must ch
 
 - **Quality gates on each PR**: lint, typecheck, `typerange`, Vitest example and property tests with a 90% per-file coverage gate, Fallow checks (boundaries, dead code, duplication, complexity), gitleaks, zizmor, CodeQL and an SCA gate.
 - **On-demand checks**: Stryker mutation tests (advisory), OWASP ZAP DAST scans, and k6 load profiles (smoke, load, stress, spike, breakpoint) with p95, p99 and failure-rate budgets in `packages/load`.
-- **Local observability**: a `grafana/otel-lgtm` stack in `docker/`.
+- **Local observability**: Maple Local, one binary on `127.0.0.1:4318` (`bun maple:start`), that agents query with the `maple` CLI. See [`docs/observability.md`](docs/observability.md).
 - **Agent support**: `AGENTS.md`, glossaries, ADRs, project skills, and vendored library source in `repos/`.
 - **Releases**: Changesets.
 

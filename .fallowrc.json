@@ -34,6 +34,7 @@
       "tools/lint/landmines/**"
     ]
   },
+  "ignoreBinaries": ["maple"],
   "ignoreDependencies": [
     "@stryker-mutator/core",
     "@stryker-mutator/vitest-runner",

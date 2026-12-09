@@ -1,5 +1,7 @@
-import { Cause, Config, Effect, Schema } from "effect";
+import { Cause, Config, Effect, Redacted, Schema } from "effect";
 import type { Array as Arr } from "effect";
+
+import { OtlpHeaders } from "./otlp-headers.ts";
 
 export const APP_TITLE = Config.NonEmptyString("APP_TITLE");
 
@@ -32,10 +34,10 @@ export const OTEL_EXPORTER_OTLP_ENDPOINT = Config.URL(
   "OTEL_EXPORTER_OTLP_ENDPOINT"
 );
 
-export const OTEL_LOG_LEVEL = Config.Literals(
-  ["ALL", "VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "NONE"],
-  "OTEL_LOG_LEVEL"
-);
+export const OTEL_EXPORTER_OTLP_HEADERS = Config.schema(
+  Schema.Redacted(OtlpHeaders),
+  "OTEL_EXPORTER_OTLP_HEADERS"
+).pipe(Config.withDefault(Redacted.make(OtlpHeaders.make(""))));
 
 const failWithEvery = (errors: Arr.NonEmptyReadonlyArray<Config.ConfigError>) =>
   Effect.failCause(Cause.fromReasons(errors.map(Cause.makeFailReason)));
