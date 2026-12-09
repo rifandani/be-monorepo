@@ -7,6 +7,7 @@ import {
   MAX_IN_FLIGHT_REQUESTS,
   readAll,
 } from "#shared/config.ts";
+import type { Capacity } from "#shared/config.ts";
 
 import { admissionRejections, bulkheadAttributes } from "./metrics.ts";
 import type { Bulkhead } from "./metrics.ts";
@@ -51,8 +52,8 @@ export const withAdmission =
       );
 
 interface AdmissionOptions {
-  readonly requests: number;
-  readonly probes: number;
+  readonly requests: Capacity;
+  readonly probes: Capacity;
   readonly isProbePath: (path: string) => boolean;
 }
 

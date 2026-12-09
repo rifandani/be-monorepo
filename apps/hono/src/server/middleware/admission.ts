@@ -2,6 +2,7 @@ import type { Meter } from "@opentelemetry/api";
 import type { MiddlewareHandler } from "hono";
 
 import { HTTP_STATUS_CODES } from "#shared/constants/http.ts";
+import type { Capacity } from "#shared/schemas/capacity.ts";
 
 import {
   ATTR_BULKHEAD,
@@ -13,13 +14,13 @@ export const RETRY_AFTER_SECONDS = 1;
 const SERVICE_UNAVAILABLE_MESSAGE = "Service Unavailable";
 
 interface AdmissionOptions {
-  readonly requests: number;
-  readonly probes: number;
+  readonly requests: Capacity;
+  readonly probes: Capacity;
   readonly isProbePath: (path: string) => boolean;
   readonly meter: Meter;
 }
 
-const makeBulkhead = (capacity: number) => {
+const makeBulkhead = (capacity: Capacity) => {
   let inFlight = 0;
 
   return {
