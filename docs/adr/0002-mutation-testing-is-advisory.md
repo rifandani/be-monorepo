@@ -19,10 +19,8 @@ ADR-0001 enforces a 90% per-file coverage gate, which proves lines **ran** — n
 > **Timeout** — the mutant made a test hang (a mutated loop condition, typically). Counted as killed: an infinite loop is a detected change.
 >
 > **Mutation score** — killed ÷ generated, as a percentage. A **diagnostic readout, not a target.** It moves under behaviour-preserving refactors, is not comparable between files of different shapes, and nothing in this repo tracks or compares it between runs.
->
-> **Mutation scope** — the set of files Stryker mutates. Derived, never hand-written; see below.
->
-> **Hand-confirmed** — a survivor that a person reproduced in isolation and then acted on. Until that happens a survivor is a *candidate*, not a finding.
+
+**Mutation Scope** and **Hand-confirmed** are defined in [`docs/GLOSSARY.md`](../GLOSSARY.md). The Mutation Scope is derived, never hand-written; see below.
 
 ## Why advisory and not a gate
 

@@ -6,21 +6,13 @@ status: accepted
 
 > Recorded on 2026-12-09, because no check covered each order of concurrent calls through the Circuit Breaker. Builds on [ADR-0009](./0009-resilience-policy.md#circuit-breakers-for-slow-dependencies) (the Circuit Breaker), [ADR-0005](./0005-property-based-tests.md) (property tests) and [ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-routes-only.md) (unit tests). Revises none of them. The same decision is in ADR-0019 of `fe-monorepo`.
 
-The property tests of the Circuit Breaker generate histories of calls, results and waits. But they end the calls only in the order in which the calls started, and they find a bad order only if the engine makes it. ADR-0009 has rules that depend on the order of concurrent calls: "not more than one Probe Call is in flight", and "a late result of a call never changes the count of a new Closed period, because the cooldown is longer than `OUTBOUND_TIMEOUT`". A model checker makes each order of steps up to fixed bounds. Thus we add a small TLA+ model of the design, which `everystate` checks on each pull request.
+The property tests of the Circuit Breaker generate histories of calls, results and waits. But they end the calls only in the order in which the calls started, and they find a bad order only if the engine makes it. ADR-0009 has rules that depend on the order of concurrent calls: "not more than one Probe Call is in flight", and "a Late Result never changes the count of a new Closed period, because the cooldown is longer than `OUTBOUND_TIMEOUT`". A model checker makes each order of steps up to fixed bounds. Thus we add a small TLA+ model of the design, which `everystate` checks on each pull request.
 
 A Spec Check verifies the design, not the code. A pass tells that the model keeps its promises at the stated bounds. The Conformance Check (below) tells that the code takes only the steps that the model allows, for the runs that the property test makes.
 
 ## Vocabulary
 
-These terms are only for this ADR and [`docs/spec-checks.md`](../spec-checks.md). They are not in a `GLOSSARY.md`.
-
-**Design Spec**: The TLA+ `.tla` and `.cfg` pair that describes a design. _Avoid_: model, TLA model
-
-**Spec Check**: One everystate run on a Design Spec, at stated bounds. _Avoid_: model check
-
-**Conformance Check**: A `conform()` call of everystate that checks a trace of one run of the real code against a Design Spec. _Avoid_: trace validation
-
-**Broken Config**: A `.cfg` that turns off one guard of a Design Spec, on which the Spec Check must fail. _Avoid_: mutant, negative spec
+**Design Spec**, **Spec Check**, **Conformance Check** and **Broken Config** are defined in [`docs/GLOSSARY.md`](../GLOSSARY.md). **Probe Call** and **Late Result** are defined in [`apps/effect/GLOSSARY.md`](../../apps/effect/GLOSSARY.md). In this repo, a Conformance Check is a `conform()` call of everystate.
 
 ## Decisions
 
@@ -83,7 +75,7 @@ At these bounds the Spec Check finds 24 952 distinct states, at depth 25, in les
 
 ## The Conformance Check
 
-A Spec Check tells that the model keeps its promises. A **Conformance Check** tells that the real code takes only steps that the model allows.
+A Spec Check tells that the model keeps its promises. A Conformance Check tells that the real code takes only steps that the model allows.
 
 - **In the property test.** The property test "the breaker against CircuitBreaker.tla" in `breaker.test.ts` generates runs of 30 to 60 steps: `Start` (the first idle worker calls), `End` (one of the busy workers gets an outcome) and `Tick`. It sends each step to the real `admit` and `settle` of `breaker.ts`. Before a `Tick`, it ends each call whose time is up with a `fault`, as `withOutboundTimeout` does. At the end of the run, it calls `conform()` (WASM) on the trace. A result other than `conforms` fails the run. Then the engine shrinks the run, and the test prints the shortest counterexample, the mismatch and its Replay line (ADR-0005).
 - **One observation for each spec step, with its action.** Each step of the test is exactly one action of the spec, so the trace names the action and its arguments (`Admit` with `w`, `Finish` with `w` and `o`, `Tick`), and `conform()` runs with `hidden: 0` and no `stutter`. The state has `mode`, `failures`, `until` (only when Open), `now`, `worker` and `start` of the busy workers. The spec finds the ghost variables.

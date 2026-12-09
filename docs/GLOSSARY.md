@@ -1,0 +1,33 @@
+# Engineering Practice
+
+How this repo tests and verifies its code, in all apps and packages. The testing and verification ADRs in [`docs/adr/`](./adr/) and the guides in [`docs/`](./) use these words.
+
+## Language
+
+### Test doubles
+
+**Network Boundary**: The place where a request leaves the process. A fake at this place lets the code that builds and parses the request run. See [ADR-0001](./adr/0001-unit-tests-are-pure-module-logic-and-api-routes-only.md). _Avoid_: transport mock, HTTP mock
+
+**Module Boundary**: The place where a fake replaces an import. A fake at this place skips all that the replaced module does. _Avoid_: module mock (as the name of the place)
+
+### Mutation testing
+
+**Mutation Scope**: The set of source files that mutation testing changes. See [ADR-0002](./adr/0002-mutation-testing-is-advisory.md). _Avoid_: mutate list, Stryker files
+
+**Hand-confirmed**: Said of a surviving mutant that a person reproduced in isolation and then acted on. Until then, a surviving mutant is a candidate, not a finding. _Avoid_: verified, real survivor
+
+### Property tests
+
+**Replay Line**: The one command that a failed property test prints, which runs that test again with the seed that failed. See [ADR-0005](./adr/0005-property-based-tests.md). _Avoid_: repro command, seed line
+
+### Spec Checks
+
+See [ADR-0012](./adr/0012-spec-checks-use-everystate.md) and [`spec-checks.md`](./spec-checks.md).
+
+**Design Spec**: The TLA+ model of one design: a `.tla` file and its `.cfg` file. _Avoid_: model, TLA model
+
+**Spec Check**: One everystate run on a **Design Spec**, at stated bounds. It verifies the design, not the code. _Avoid_: model check
+
+**Conformance Check**: A check that a trace of one run of the real code takes only the steps that a **Design Spec** allows. _Avoid_: trace validation
+
+**Broken Config**: A `.cfg` that turns off one guard of a **Design Spec**, on which the **Spec Check** must fail. _Avoid_: mutant, negative spec

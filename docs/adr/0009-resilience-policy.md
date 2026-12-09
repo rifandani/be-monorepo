@@ -27,8 +27,8 @@ This also applies to a client of these apps. When the server answers 504 because
 ### Outcome unknown is its own error
 
 - When an outbound call times out, the result is a tagged error that means "outcome unknown". In `apps/effect` this is `OutcomeUnknown` in `apps/effect/src/server/timeout.ts`. It contains the `operation` name.
-- `OutcomeUnknown` is not a refusal. A refusal means that the remote side rejected the action, so the action did not occur. Do not put the two in one error type, and do not map one to the other.
-- `OutcomeUnknown` gives an empty 504 response. The error handler (`onError` in `src/server/error.ts`) adds the body `{"message":"Gateway Timeout"}`. The result is an infrastructure fault ([ADR-0007](./0007-failures-have-three-classes.md)).
+- `OutcomeUnknown` is not a **Refusal**: after a Refusal the action did not occur, and after Outcome Unknown it possibly occurred. Do not put the two in one error type, and do not map one to the other.
+- `OutcomeUnknown` gives an empty 504 response. The error handler (`onError` in `src/server/error.ts`) adds the body `{"message":"Gateway Timeout"}`. The result is an Infrastructure Fault ([ADR-0007](./0007-failures-have-three-classes.md)).
 
 Put `withOutboundTimeout(operation)` around each outbound call in `apps/effect`. At this time, `apps/effect` has no outbound call. This example shows the use:
 
@@ -41,9 +41,9 @@ const charge = withOutboundTimeout("payments.charge")(payments.charge(order));
 
 Do not retry a non-idempotent operation after "outcome unknown", unless the operation has an idempotency key (see [Bounded retries and idempotency](#bounded-retries-and-idempotency)). A retry without a key can do the action two times, for example two charges for one order. Before a retry, examine the remote state, or send a key that lets the remote side find the first attempt.
 
-A retry after a refusal is a different decision. It is not correct without a change to the request (ADR-0007).
+A retry after a Refusal is a different decision. It is not correct without a change to the request (ADR-0007).
 
-This rule narrows the "Retry" column of ADR-0007. An infrastructure fault is safe to retry with the same request only if the operation is idempotent or has an idempotency key.
+This rule narrows the "Retry" column of ADR-0007. An Infrastructure Fault is safe to retry with the same request only if the operation is idempotent or has an idempotency key.
 
 ### One place for each timeout value
 
@@ -90,7 +90,7 @@ const charge = payments.charge(order).pipe(Effect.retry(backoff));
 
 ### One retry owner for each call path
 
-Only one layer of a call path retries. This layer is the **retry owner**. The other layers send each failure up without a retry.
+Only one layer of a call path retries. This layer is the **Retry Owner** ([glossary](../../apps/effect/GLOSSARY.md)).
 
 - The retry owner is the layer nearest to the dependency that knows if the operation is idempotent. Usually this is the outbound client of the dependency.
 - A handler does not retry a service call that already retries.
@@ -133,18 +133,18 @@ In `apps/hono`, each promise has `await`, `return` or `void`. The rule `typescri
 
 ## Admission control, bulkheads and backpressure
 
-A server without a limit accepts each request. Under a spike, all requests share the CPU, the memory and the connections, so all requests become slow. Clients wait, time out and retry, and this adds more load. The recovery is slow too, because the server must complete the old work before it can do new work. We decide that each app limits the number of requests in flight. A request that comes when the app is full gets a fast refusal. The requests that the app accepts keep their usual latency.
+A server without a limit accepts each request. Under a spike, all requests share the CPU, the memory and the connections, so all requests become slow. Clients wait, time out and retry, and this adds more load. The recovery is slow too, because the server must complete the old work before it can do new work. We decide that each app limits the number of requests in flight. The app sheds a request that comes when the app is full: the request gets a fast `503` (**Shed**). The requests that the app accepts keep their usual latency.
 
 ### Each app has a maximum of requests in flight
 
 - Each request takes one slot when it arrives, and gives the slot back when its handler ends. This includes a failure, a throw and an interrupt.
 - When no slot is free, the app does not put the request in a queue. It answers `503` immediately, with the header `Retry-After: 1` and the body `{"message":"Service Unavailable"}`. The handler does not run.
-- `503` is an infrastructure fault ([ADR-0007](./0007-failures-have-three-classes.md)). The `Retry-After` header is the backpressure: it tells the client to wait before it sends the request again. The rules in [Bounded retries and idempotency](#bounded-retries-and-idempotency) also apply to this retry.
+- `503` is an Infrastructure Fault ([ADR-0007](./0007-failures-have-three-classes.md)). The `Retry-After` header is the backpressure: it tells the client to wait before it sends the request again. The rules in [Bounded retries and idempotency](#bounded-retries-and-idempotency) also apply to this retry.
 - The admission middleware runs before the work that costs much (authentication, the handler), and after the middleware that gives each response its request id, its security headers and its CORS headers.
 
 ### Probes have their own capacity
 
-The health and probe routes have a bulkhead: their own slots, separate from the other requests. When the app is full, a probe still gets an answer. Thus the orchestrator does not stop an app that is busy but healthy.
+The Probes have a **Bulkhead**: their own slots, separate from the other requests. When the app is full, a probe still gets an answer. Thus the orchestrator does not stop an app that is busy but healthy.
 
 ### Where the limits are
 
@@ -176,13 +176,13 @@ No lint rule can enforce this section, because a lint rule cannot see the state.
 | State | What the breaker does | It changes when |
 | --- | --- | --- |
 | **Closed** | It sends each call. It counts the consecutive faults. | The count gets to the threshold: it goes to **Open**. |
-| **Open** | It sends no call. Each call fails immediately with `CircuitOpen`. | The cooldown ends: the next call goes through as the **probe**, and the state is **Half-open**. |
-| **Half-open** | It sends one call, the probe. Each other call fails immediately with `CircuitOpen`. | The probe succeeds or is refused: **Closed**, with a count of 0. The probe is a fault: **Open** again, for one more cooldown. The probe is interrupted: **Open**, with the cooldown already ended, so the next call is the probe. |
+| **Open** | It sends no call. Each call fails immediately with `CircuitOpen`. | The cooldown ends: the next call goes through as the **Probe Call**, and the state is **Half-open**. |
+| **Half-open** | It sends one call, the Probe Call. Each other call fails immediately with `CircuitOpen`. | The Probe Call succeeds or is a Refusal: **Closed**, with a count of 0. The Probe Call is a fault: **Open** again, for one more cooldown. The Probe Call is interrupted: **Open**, with the cooldown already ended, so the next call is the Probe Call. |
 
-- **A fault** is a failure that is not a refusal: `OutcomeUnknown`, a defect, an error with a status of 500 to 599, or an error without a status. **A refusal** (an error with a status of 400 to 499, [ADR-0007](./0007-failures-have-three-classes.md)) means that the dependency answered, so it is a success for the breaker and resets the count.
-- **An interrupt** is not a result. The breaker does not count it. When the probe is interrupted, the breaker lets the next call be the probe.
-- **A late result** is the result of a call that started before the breaker opened. While the breaker is **Open** or **Half-open**, the breaker ignores it: only the probe can move the breaker out of **Half-open**, and no call can move it out of **Open** before the cooldown ends. The breaker does not record when a call started. Thus, if a late call could finish after the breaker closed again, its result would change the new count. The cooldown rule in [The policy](#the-policy) prevents this, but only for a call in `withOutboundTimeout`.
-- The count is of **consecutive** faults. It is not a rate in a time window. One success or one refusal sets it to 0.
+- **A fault**, for the breaker, is each failure that is not a **Refusal** ([ADR-0007](./0007-failures-have-three-classes.md)): `OutcomeUnknown`, a **Defect**, an error with a status of 500 to 599, or an error without a status. A Refusal means that the dependency answered, so it is a success for the breaker and resets the count.
+- **An interrupt** is not a result. The breaker does not count it. When the Probe Call is interrupted, the breaker lets the next call be the Probe Call.
+- While the breaker is **Open** or **Half-open**, it ignores a **Late Result**: only the Probe Call can move the breaker out of **Half-open**, and no call can move it out of **Open** before the cooldown ends. The breaker does not record when a call started. Thus, if a Late Result could come after the breaker closed again, it would change the new count. The cooldown rule in [The policy](#the-policy) prevents this, but only for a call in `withOutboundTimeout`.
+- The count is of **consecutive** faults. It is not a rate in a time window. One success or one Refusal sets it to 0.
 - The state is local to the process. Each instance of the app has its own breakers and does not share their state.
 
 ### Which dependencies get a breaker
@@ -207,24 +207,24 @@ The policy has one place: `BREAKER_POLICY` in `apps/effect/src/server/breaker.ts
 | Value | Default | Rule |
 | --- | --- | --- |
 | Trip threshold (`threshold`) | 5 consecutive faults | More than 1, so that one fault does not open the breaker. |
-| Cooldown (`cooldownMillis`) | 30 seconds | Longer than `OUTBOUND_TIMEOUT`, so that a probe does not start while a call of the last closed period can still wait. |
-| Probes in Half-open | 1 | Only one call tests the dependency. |
+| Cooldown (`cooldownMillis`) | 30 seconds | Longer than `OUTBOUND_TIMEOUT`, so that a Probe Call does not start while a call of the last Closed period can still wait. |
+| Probe Calls in Half-open | 1 | Only one call tests the dependency. |
 
 A test in `src/server/breaker.test.ts` checks the two rules on the defaults.
 
 ### What the client gets
 
-`CircuitOpen` gives an empty `503` response with the header `Retry-After`. Its value is the number of seconds until the cooldown ends (at least 1). The error handler adds the body `{"message":"Service Unavailable"}`. The result is an infrastructure fault ([ADR-0007](./0007-failures-have-three-classes.md)). `CircuitOpen` contains the `dependency` name.
+`CircuitOpen` gives an empty `503` response with the header `Retry-After`. Its value is the number of seconds until the cooldown ends (at least 1). The error handler adds the body `{"message":"Service Unavailable"}`. The result is an Infrastructure Fault ([ADR-0007](./0007-failures-have-three-classes.md)). `CircuitOpen` contains the `dependency` name.
 
 ### The breaker reports to the readiness probe
 
-Each breaker has a readiness check, `breaker.readiness`, with the name `circuit:<dependency>`. The check fails only while the breaker is **Open**. In **Half-open**, the check passes, so that traffic can come back and send the probe. Give the check to `Health.make` for a dependency that each route needs. For a dependency that only some routes need, do not give the check to the readiness probe: an open breaker of that dependency must not remove the instance from the load balancer. The breaker writes a `warn` log line with the `dependency`, `from` and `to` annotations at each change of state.
+Each breaker has a readiness check, `breaker.readiness`, with the name `circuit:<dependency>`. The check fails only while the breaker is **Open**. In **Half-open**, the check passes, so that traffic can come back and send the Probe Call. Give the check to `Health.make` for a dependency that each route needs. For a dependency that only some routes need, do not give the check to the readiness probe: an open breaker of that dependency must not remove the instance from the load balancer. The breaker writes a `warn` log line with the `dependency`, `from` and `to` annotations at each change of state.
 
 ### Proof
 
-- The pure state-transition core (`admit`, `settle`, `statusAt`) is in `apps/effect/src/server/breaker.ts`. The property tests in `src/server/breaker.test.ts` generate histories of calls, results and waits ([ADR-0005](./0005-property-based-tests.md)). They check these rules: an open breaker rejects each call before the cooldown ends; not more than one probe is in flight; the closed count stays below the threshold; the breaker opens after exactly the threshold of consecutive faults; and after the cooldown, one successful probe closes it.
+- The pure state-transition core (`admit`, `settle`, `statusAt`) is in `apps/effect/src/server/breaker.ts`. The property tests in `src/server/breaker.test.ts` generate histories of calls, results and waits ([ADR-0005](./0005-property-based-tests.md)). They check these rules: an open breaker rejects each call before the cooldown ends; not more than one Probe Call is in flight; the closed count stays below the threshold; the breaker opens after exactly the threshold of consecutive faults; and after the cooldown, one successful Probe Call closes it.
 - The Effect wrapper (`makeBreaker`, `CircuitOpen`) has its tests in the same file. They use `TestClock` for the cooldown.
-- The Design Spec `apps/effect/src/server/CircuitBreaker.tla` checks each order of concurrent calls at small bounds: not more than one Probe Call, and no late result in a new Closed period (the cooldown rule above). `bun run check:spec` runs it on each PR, and the property test "the breaker against CircuitBreaker.tla" checks that `admit` and `settle` take only the steps that it allows. See [ADR-0012](./0012-spec-checks-use-everystate.md).
+- The Design Spec `apps/effect/src/server/CircuitBreaker.tla` checks each order of concurrent calls at small bounds: not more than one Probe Call, and no Late Result in a new Closed period (the cooldown rule above). `bun run check:spec` runs it on each PR, and the property test "the breaker against CircuitBreaker.tla" checks that `admit` and `settle` take only the steps that it allows. See [ADR-0012](./0012-spec-checks-use-everystate.md).
 - The route test is in `apps/effect/tests/breaker.test.ts`. It trips the breaker through the full middleware chain. Then it examines that the next request gets `503` with `Retry-After`, that the dependency gets no call, and that the readiness probe reports `circuit:payments` as `fail`.
 
 ## Golden signals: saturation and failed work
@@ -257,7 +257,7 @@ No lint rule can enforce this section. Code review and the tests below enforce i
 | 502 | `upstream` | A dependency answered with an error. |
 | Each other status of 500 or more | `defect` | A bug: an error that the code did not expect ([ADR-0007](./0007-failures-have-three-classes.md)). |
 
-- A refusal (a status of 400 to 499) is not failed work. The client must correct the request. The histogram counts refusals by their status code.
+- A Refusal (a status of 400 to 499) is not failed work. The client must correct the request. The histogram counts refusals by their status code.
 - `failureKind` gives the kind from the status. It is in `apps/effect/src/server/metrics.ts` and in `apps/hono/src/shared/utils/failure-class.ts`. The two functions give the same result.
 
 ### Saturation

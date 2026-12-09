@@ -60,4 +60,8 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 **Probe Call**: The one call that a Half-open Circuit Breaker sends to test the dependency. Not a health Probe. _Avoid_: trial request, canary
 
+**Late Result**: The result of a call that a **Circuit Breaker** admitted before it opened, which arrives after it opened. _Avoid_: stale result
+
+**Retry Owner**: The one layer of a call path that retries a failed outbound call. The other layers send each failure up without a retry. See [ADR-0009](../../docs/adr/0009-resilience-policy.md#one-retry-owner-for-each-call-path). _Avoid_: retrier, retry layer
+
 **Shed**: To refuse a request because no slot is free: `503` with `Retry-After`, before the handler runs. A shed request is an Infrastructure Fault. _Avoid_: drop, reject (as the name of this act)

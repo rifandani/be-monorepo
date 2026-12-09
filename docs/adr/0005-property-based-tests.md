@@ -17,8 +17,8 @@ Example tests document behaviour. Property tests look for the inputs that nobody
 > **Seed** — the number that fixes every generated input of a run. With the same seed and the same number of runs, a run gives the same inputs again.
 >
 > **Path** — the position of a counterexample in the shrinking tree, which fast-check prints next to the seed (`path: "0:1:0"`). The replay line does not use it: the seed and the run count find the same counterexample again.
->
-> **Replay line** — the one command added to every failed test, which runs that test again with the seed that failed.
+
+**Replay Line** is defined in [`docs/GLOSSARY.md`](../GLOSSARY.md).
 
 ## One engine per app
 
