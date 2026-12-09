@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { assert, describe, it } from "@effect/vitest";
 import { Arbitrary, Cause, Duration, Effect, Fiber, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
+import { conform } from "everystate";
+import type { ConformResult, Observation } from "everystate";
 
 import type { BreakerPolicy, Ticket } from "./breaker.ts";
 import {
@@ -539,4 +544,283 @@ describe("the breaker state machine", () => {
       );
     }
   );
+});
+
+const SPEC_MODULES = {
+  CircuitBreaker: readFileSync(
+    path.join(import.meta.dirname, "CircuitBreaker.tla"),
+    "utf-8"
+  ),
+};
+
+const CONFORM_CONFIG = readFileSync(
+  path.join(import.meta.dirname, "CircuitBreaker.conform.cfg"),
+  "utf-8"
+);
+
+const readConstant = (name: string): number => {
+  const value = Number(
+    new RegExp(String.raw`^\s*${name}\s*=\s*(?<n>\d+)\s*$`, "mu").exec(
+      CONFORM_CONFIG
+    )?.groups?.n
+  );
+
+  if (!Number.isSafeInteger(value)) {
+    throw new TypeError(
+      `CircuitBreaker.conform.cfg has no "${name} = <n>" line.`
+    );
+  }
+
+  return value;
+};
+
+const SPEC_POLICY: BreakerPolicy = {
+  cooldownMillis: readConstant("Cooldown"),
+  threshold: readConstant("Threshold"),
+};
+
+const SPEC_TIMEOUT = readConstant("Timeout");
+
+const SPEC_MAX_TIME = readConstant("MaxTime");
+
+const WORKERS = ["w1", "w2", "w3"] as const;
+
+type Worker = (typeof WORKERS)[number];
+
+type Job = "idle" | Ticket;
+
+const Start = Schema.TaggedStruct("Start", {});
+
+const End = Schema.TaggedStruct("End", {
+  outcome: Schema.Literals(["success", "fault", "refusal", "interrupted"]),
+  pick: Schema.Int.check(Schema.isBetween({ maximum: 2, minimum: 0 })),
+});
+
+const Tick = Schema.TaggedStruct("Tick", {});
+
+const SpecStep = Schema.Union([Start, End, Tick]);
+
+type SpecStep = typeof SpecStep.Type;
+
+const LongSpecSteps = Arbitrary.schema(
+  Schema.Array(SpecStep).check(Schema.isMinLength(30), Schema.isMaxLength(60))
+);
+
+interface SpecRun {
+  readonly jobs: Readonly<Record<Worker, Job>>;
+  readonly now: number;
+  readonly starts: Readonly<Record<Worker, number>>;
+  readonly state: BreakerState;
+  readonly trace: readonly Observation[];
+}
+
+const modeOf = (state: BreakerState) =>
+  BreakerState.$match(state, {
+    Closed: () => "closed",
+    HalfOpen: () => "half-open",
+    Open: () => "open",
+  });
+
+const observe = (
+  current: Omit<SpecRun, "trace">,
+  action?: Pick<Observation, "action" | "params">
+): Observation => {
+  const busy = WORKERS.filter((worker) => current.jobs[worker] !== "idle");
+
+  const state = {
+    failures: BreakerState.$is("Closed")(current.state)
+      ? current.state.failures
+      : 0,
+    mode: modeOf(current.state),
+    now: current.now,
+    start: {
+      ...Object.fromEntries(
+        busy.map((worker) => [worker, current.starts[worker]])
+      ),
+      "...": 0,
+    },
+    worker: current.jobs,
+  };
+
+  return BreakerState.$is("Open")(current.state)
+    ? { ...action, state: { ...state, until: current.state.until } }
+    : { ...action, state };
+};
+
+const record = (
+  current: SpecRun,
+  action: Pick<Observation, "action" | "params">,
+  next: Omit<SpecRun, "trace">
+): SpecRun => ({
+  ...next,
+  trace: [...current.trace, observe(next, action)],
+});
+
+const startCall = (current: SpecRun, worker: Worker): SpecRun => {
+  if (current.jobs[worker] !== "idle") {
+    return current;
+  }
+
+  const decision = admit(current.state, current.now);
+
+  if (decision.ticket === undefined) {
+    return current;
+  }
+
+  return record(
+    current,
+    { action: "Admit", params: { w: worker } },
+    {
+      ...current,
+      jobs: { ...current.jobs, [worker]: decision.ticket },
+      starts: { ...current.starts, [worker]: current.now },
+      state: decision.state,
+    }
+  );
+};
+
+const endCall = (
+  current: SpecRun,
+  worker: Worker,
+  outcome: (typeof End.Type)["outcome"]
+): SpecRun => {
+  const ticket = current.jobs[worker];
+
+  if (ticket === "idle") {
+    return current;
+  }
+
+  return record(
+    current,
+    { action: "Finish", params: { o: outcome, w: worker } },
+    {
+      ...current,
+      jobs: { ...current.jobs, [worker]: "idle" },
+      state: settle(current.state, ticket, outcome, current.now, SPEC_POLICY),
+    }
+  );
+};
+
+const endTimedOutCalls = (current: SpecRun): SpecRun =>
+  WORKERS.reduce(
+    (pending, worker) =>
+      pending.jobs[worker] !== "idle" &&
+      pending.now + 1 - pending.starts[worker] > SPEC_TIMEOUT
+        ? endCall(pending, worker, "fault")
+        : pending,
+    current
+  );
+
+const tick = (current: SpecRun): SpecRun => {
+  const ended = endTimedOutCalls(current);
+
+  if (ended.now >= SPEC_MAX_TIME) {
+    throw new Error(
+      `The run reached MaxTime = ${String(SPEC_MAX_TIME)} of CircuitBreaker.conform.cfg. Make MaxTime larger; the check would give a false mismatch.`
+    );
+  }
+
+  return record(ended, { action: "Tick" }, { ...ended, now: ended.now + 1 });
+};
+
+const specStep = (current: SpecRun, next: SpecStep): SpecRun => {
+  if (Schema.is(Tick)(next)) {
+    return tick(current);
+  }
+
+  const busy = WORKERS.filter((worker) => current.jobs[worker] !== "idle");
+
+  if (Schema.is(End)(next)) {
+    const worker = busy[next.pick % Math.max(1, busy.length)];
+
+    return worker === undefined
+      ? current
+      : endCall(current, worker, next.outcome);
+  }
+
+  const idle = WORKERS.find((worker) => current.jobs[worker] === "idle");
+
+  return idle === undefined ? current : startCall(current, idle);
+};
+
+const IDLE: Record<Worker, Job> = { w1: "idle", w2: "idle", w3: "idle" };
+
+const SPEC_START: Omit<SpecRun, "trace"> = {
+  jobs: IDLE,
+  now: 0,
+  starts: { w1: 0, w2: 0, w3: 0 },
+  state: CLOSED,
+};
+
+const specTrace = (steps: readonly SpecStep[]): readonly Observation[] =>
+  steps.reduce(specStep, { ...SPEC_START, trace: [observe(SPEC_START)] }).trace;
+
+const conformCircuitBreaker = (trace: readonly Observation[]) =>
+  conform({
+    config: CONFORM_CONFIG,
+    modules: SPEC_MODULES,
+    root: "CircuitBreaker",
+    trace: [...trace],
+  });
+
+const describeMismatch = (
+  result: ConformResult,
+  trace: readonly Observation[]
+) =>
+  [
+    `The run does not conform to CircuitBreaker.tla: ${result.status} at observation ${String(result.failed?.index ?? result.line)}.`,
+    result.message ?? "",
+    `Before: ${JSON.stringify(result.before)}`,
+    `Observed: ${JSON.stringify(result.failed?.observation)}`,
+    `Nearest spec steps: ${JSON.stringify(result.nearest)}`,
+    "Trace (one spec step for each line, the first is the start):",
+    ...trace.map(
+      (observation, index) =>
+        `  ${String(index + 1)}: ${observation.action ?? "Init"} ${JSON.stringify(observation.params ?? {})} ${JSON.stringify(observation.state)}`
+    ),
+  ].join("\n");
+
+describe("the breaker against CircuitBreaker.tla", () => {
+  it.prop(
+    "should always take only the steps that the Design Spec allows",
+    [LongSpecSteps],
+    ([steps]) => {
+      const trace = specTrace(steps);
+
+      const result = conformCircuitBreaker(trace);
+
+      if (result.status !== "conforms") {
+        assert.fail(describeMismatch(result, trace));
+      }
+    }
+  );
+
+  it("should not conform when two calls are the probe at the same time", () => {
+    const trippedTrace = specTrace([
+      Start.make({}),
+      End.make({ outcome: "fault", pick: 0 }),
+      Start.make({}),
+      End.make({ outcome: "fault", pick: 0 }),
+      Tick.make({}),
+      Tick.make({}),
+      Tick.make({}),
+      Start.make({}),
+    ]);
+
+    const secondProbe: Observation = {
+      action: "Admit",
+      params: { w: "w2" },
+      state: {
+        failures: 0,
+        mode: "half-open",
+        now: 3,
+        worker: { w1: "probe", w2: "probe", w3: "idle" },
+      },
+    };
+
+    const result = conformCircuitBreaker([...trippedTrace, secondProbe]);
+
+    assert.strictEqual(result.status, "mismatch");
+    assert.strictEqual(result.failed?.index, trippedTrace.length + 1);
+  });
 });
