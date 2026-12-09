@@ -9,10 +9,14 @@ export const APP_URL = Config.URL("PORTLESS_URL").pipe(
 
 export const PORT = Config.Port("PORT").pipe(Config.withDefault(3000));
 
-const DEFAULT_MAX_IN_FLIGHT_REQUESTS = 256;
-const DEFAULT_MAX_IN_FLIGHT_PROBES = 8;
+export const Capacity = Schema.Int.check(Schema.isGreaterThan(0)).pipe(
+  Schema.brand("Capacity")
+);
 
-const Capacity = Schema.Int.check(Schema.isGreaterThan(0));
+export type Capacity = typeof Capacity.Type;
+
+const DEFAULT_MAX_IN_FLIGHT_REQUESTS = Capacity.make(256);
+const DEFAULT_MAX_IN_FLIGHT_PROBES = Capacity.make(8);
 
 export const MAX_IN_FLIGHT_REQUESTS = Config.schema(
   Capacity,

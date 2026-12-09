@@ -148,7 +148,7 @@ The health and probe routes have a bulkhead: their own slots, separate from the 
 
 ### Where the limits are
 
-Each limit has one place, and it comes from configuration. Do not write a limit in a handler. Each limit is an integer that is more than 0. The app does not start with a different value.
+Each limit has one place, and it comes from configuration. Do not write a limit in a handler. Each limit is an integer that is more than 0. The app does not start with a different value. The branded type `Capacity` keeps this rule after the parse, so the admission middleware accepts only a checked limit ([ADR-0010](./0010-refined-values-carry-a-brand.md)).
 
 | App | Middleware | Request limit | Probe limit | Probe routes |
 | --- | --- | --- | --- | --- |

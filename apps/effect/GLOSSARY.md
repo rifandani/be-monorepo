@@ -52,6 +52,8 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 **Bulkhead**: A separate set of slots for one kind of request, so that a full app does not stop it. The Probes have a Bulkhead. _Avoid_: pool, partition
 
+**Capacity**: The number of slots of a Bulkhead: an integer that is more than 0. In code it is the branded type `Capacity`, which only a decode of config gives. See [ADR-0010](../../docs/adr/0010-refined-values-carry-a-brand.md). _Avoid_: limit, size
+
 **Circuit Breaker**: A guard around one outbound dependency with a state: Closed, Open or Half-open. When it is Open, a call to the dependency fails immediately with `CircuitOpen` (`503` with `Retry-After`) and the app does not send it. See [ADR-0009](../../docs/adr/0009-resilience-policy.md#circuit-breakers-for-slow-dependencies). _Avoid_: fuse, kill switch
 
 **Probe Call**: The one call that a Half-open Circuit Breaker sends to test the dependency. Not a health Probe. _Avoid_: trial request, canary

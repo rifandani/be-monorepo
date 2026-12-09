@@ -2,6 +2,8 @@ import { createEnv } from "@t3-oss/env-core";
 import type { StandardSchemaV1 } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { capacitySchema } from "#shared/schemas/capacity.ts";
+
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
 
 const SERVER = {
@@ -10,8 +12,8 @@ const SERVER = {
   BETTER_AUTH_SECRET: z.string().min(1),
   DATABASE_URL: z.string().min(1),
   NODE_ENV: z.string().min(1).default("development"),
-  MAX_IN_FLIGHT_PROBES: z.coerce.number().int().positive().default(8),
-  MAX_IN_FLIGHT_REQUESTS: z.coerce.number().int().positive().default(256),
+  MAX_IN_FLIGHT_PROBES: capacitySchema.default(capacitySchema.parse(8)),
+  MAX_IN_FLIGHT_REQUESTS: capacitySchema.default(capacitySchema.parse(256)),
   PORT: z.coerce.number().int().positive().optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().min(1),
   OTEL_LOG_LEVEL: z.enum([
