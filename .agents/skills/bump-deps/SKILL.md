@@ -48,6 +48,7 @@ Diff old → new versions and skill hashes.
 - **Major** — GitHub changelog. If the package ships an upgrade blog (Hono, Vite/Vitest, TypeScript, etc), read that too. Brief breaking changes that bite *this* repo, then continue.
 - **Minor** — same, but only for the **popular** set, or a package that later fails a gate: Hono, TypeScript, Vitest, Ultracite/oxlint, Better Auth.
 - **Patch** — skip notes.
+- **evlog** — read the changelog at each version change, also a patch. `evlog/effect` is beta, and a minor release can break it ([`apps/effect` ADR-0002](../../../apps/effect/docs/adr/0002-observability-is-an-effect-layer-not-a-preload.md)). Both apps pin the same exact version, with no `^`.
 
 **Done when:** every major, popular-minor, and changed skill is accounted for — required notes or history read, relevant breaking changes described, and required code/config/instruction changes listed with source links.
 

@@ -27,7 +27,7 @@ These features are in `apps/hono`, but not in this app. If these all are done, t
 
 ### Observability and middleware
 
-- [ ] evlog wide-event logs with head sampling: keep 10% of `info` logs, and always keep 400s, 500s and slow requests. Flush the drain at shutdown.
+- [x] evlog wide-event logs with head sampling: keep 10% of `info` logs, and always keep 400s, 500s and slow requests. Flush the drain at shutdown.
 - [ ] Add the user to log events (`evlog/better-auth` identify middleware).
 - [ ] Postgres auto-instrumentation (`PgInstrumentation` with SQL commenter comments).
 - [ ] OTel resource detectors: `env`, `host`, `os`, `process` and `serviceInstanceId`.

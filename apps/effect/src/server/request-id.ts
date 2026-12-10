@@ -1,5 +1,6 @@
 import { Context, Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { set } from "evlog/effect";
 
 const HEADER = "x-request-id";
 
@@ -24,7 +25,8 @@ export const requestId = HttpRouter.middleware(
           : Effect.sync(() => globalThis.crypto.randomUUID());
       }),
       Effect.flatMap((id) =>
-        httpEffect.pipe(
+        set({ requestId: id }).pipe(
+          Effect.andThen(httpEffect),
           Effect.provideService(RequestId, id),
           Effect.annotateLogs("requestId", id),
           Effect.map(HttpServerResponse.setHeader(HEADER, id))

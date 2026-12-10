@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Cause, Effect, Logger, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import {
   HttpServerError,
   HttpServerRequest,
@@ -31,21 +31,6 @@ const FAULT_MESSAGES = new Set([
   "Service Unavailable",
   "Gateway Timeout",
 ]);
-
-const logLevelOf = (cause: Cause.Cause<unknown>) =>
-  Effect.gen(function* logged() {
-    const levels: string[] = [];
-
-    const collector = Logger.make((options) => {
-      levels.push(options.logLevel);
-    });
-
-    yield* toErrorResponse(cause).pipe(
-      Effect.provide(Logger.layer([collector]))
-    );
-
-    return levels;
-  });
 
 const routeMiss = (url: string) =>
   Cause.fail(
@@ -210,24 +195,6 @@ describe(toErrorResponse, () => {
         assert.isString(body.fix);
         assert.notProperty(body, "location");
       })
-  );
-
-  it.effect("logs a refusal at the info level", () =>
-    Effect.map(logLevelOf(parseFailure("expected a JSON body")), (levels) => {
-      assert.deepStrictEqual(levels, ["Info"]);
-    })
-  );
-
-  it.effect("logs an infrastructure fault at the warning level", () =>
-    Effect.map(logLevelOf(Cause.interrupt()), (levels) => {
-      assert.deepStrictEqual(levels, ["Warn"]);
-    })
-  );
-
-  it.effect("logs a defect at the error level", () =>
-    Effect.map(logLevelOf(Cause.die(new Error("boom"))), (levels) => {
-      assert.deepStrictEqual(levels, ["Error"]);
-    })
   );
 
   it.effect("keeps the status the failure asked for", () =>

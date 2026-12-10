@@ -15,7 +15,10 @@ Decisions and rejected alternatives: [`docs/adr/0002`](./adr/0002-observability-
   | `http.server.admission.rejections` | counter, with `bulkhead` | `src/server/metrics.ts` |
   | `health.probe.result` | counter, with `probe` and `outcome` | `src/features/health/service.ts` |
 
-- **Logs** — `OtlpLogger` turns every `Effect.log*` into an OTLP record. The record has the native `traceId` and `spanId` of its span and every `Effect.annotateLogs` annotation. The terminal also shows each line, because the OTLP logger is added to the existing loggers. So `requestId` and the trace id land on one record; correlation needs no code.
+- **Logs** — one **Wide Event** per request, from `evlog/effect` (`src/server/wide-events.ts`, outermost in the Middleware Chain). It has the method, the path, the status, the `requestId` of the response header, the native `traceId` and `spanId`, the user agent, and the request size. `loggerLayer()` puts each `Effect.log*` call inside a request onto that event (`requestLogs`), and each `Effect.annotateLogs` annotation becomes a field. `onError` records the failure on the event and sets the level of its failure class. It writes no record of its own. A Probe gets no event: the middleware does not call evlog for a probe path. The evlog OTLP drain batches the events (50, or each 5 s), tries 3 times, and is flushed at shutdown.
+  - Outside a request (the startup banner, for example), `Effect.log*` goes to `OtlpLogger` and the terminal, as before.
+  - Head sampling: `WIDE_EVENT_INFO_SAMPLE_RATE` (0–100, default `100`) is the percentage of `info` events to keep. Set `10` in production. A status of 400 or more, or a duration of 2000 ms or more, is always kept.
+  - In a handler, add context with `set({ ... })` from `evlog/effect`. It does nothing outside a request.
 
 ## Gotchas
 
