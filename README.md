@@ -30,9 +30,11 @@ Open your agent and run: `/getting-started set up this repo`
 
 ### Observability
 
-- [Maple](https://maple.dev/docs.md) is the Telemetry Backend ([ADR-0011](./docs/adr/0011-maple-is-the-telemetry-backend.md)).
-
-Install it one time with `brew install Makisuo/tap/maple`, then run `bun maple:start`. Open the dashboard at `http://127.0.0.1:4318`, or query it with the `maple` CLI. The steps are in [`docs/observability.md`](./docs/observability.md).
+- [Maple](https://maple.dev/docs.md) is the Telemetry Backend.
+- Install it one time: `brew install Makisuo/tap/maple`.
+- Start it with `bun maple:start`, and stop it with `bun maple:stop`. It listens on `http://127.0.0.1:4318`. Open the dashboard at that URL.
+- Query it from a terminal or a coding agent with the `maple` CLI: `maple traces --errors --since 15m`, `maple logs --severity ERROR`, `maple diagnose @workspace/effect`.
+- Production setup and agent access: [docs/observability.md](docs/observability.md).
 
 ### Security
 
