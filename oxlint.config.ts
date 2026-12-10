@@ -3,6 +3,17 @@ import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
 import vitest from "ultracite/oxlint/vitest";
 
+const REPOS_IMPORT = {
+  regex: "(^|/)repos/",
+  message:
+    "repos/ is read-only reference source. Import the normal package dependency.",
+};
+
+const PARENT_IMPORT = {
+  regex: "^\\.\\./.*\\.ts$",
+  message: "Import across folders through the #* subpath import (ADR-0003).",
+};
+
 export default defineConfig({
   extends: [core, antiSlop, vitest],
   jsPlugins: [
@@ -84,6 +95,12 @@ export default defineConfig({
     ],
     "io-boundary/require-query-limit": "error",
     "io-boundary/validated-http-response": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: [REPOS_IMPORT],
+      },
+    ],
     "typescript/no-floating-promises": "error",
     "typescript/return-await": ["error", "in-try-catch"],
     "eslint/require-await": "off",
@@ -145,6 +162,42 @@ export default defineConfig({
         "typescript/no-empty-interface": "off",
         "typescript/no-empty-object-type": "off",
         "unicorn/throw-new-error": "off",
+      },
+    },
+    {
+      files: ["apps/*/src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [PARENT_IMPORT, REPOS_IMPORT] },
+        ],
+      },
+    },
+    {
+      files: ["apps/effect/src/features/*/api.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "effect",
+                importNames: ["Config"],
+                message:
+                  "API annotations use no runtime Config (apps/effect/docs/http-api.md).",
+              },
+            ],
+            patterns: [
+              PARENT_IMPORT,
+              REPOS_IMPORT,
+              {
+                regex: "^(#server/|\\./service\\.ts$|@effect/platform-)",
+                message:
+                  "A feature api.ts declares the contract only. Put handlers in src/app and services in service.ts (ADR-0006).",
+              },
+            ],
+          },
+        ],
       },
     },
     {

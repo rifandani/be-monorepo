@@ -23,4 +23,4 @@ We decide that a refined schema carries a brand when its value goes on through o
 
 - A brand is type-only. The runtime value does not change.
 - A branded value is assignable to its base type, so code that reads it as a `number` needs no change.
-- No lint rule enforces this ADR. A refined value with no brand that goes on through our code, or a cast to a brand, is a review finding.
+- `typescript/no-unsafe-type-assertion` rejects a cast to a brand. A refined value with no brand is still a review finding.
