@@ -1,6 +1,6 @@
 import path from "node:path";
 
-export interface DocProblem {
+interface DocProblem {
   readonly file: string;
   readonly line: number;
   readonly message: string;
@@ -25,77 +25,106 @@ const resolveTarget = (file: string, target: string) => {
   );
 };
 
+type Exists = (repoPath: string) => boolean;
+
+interface LineContext {
+  readonly file: string;
+  readonly line: number;
+  readonly text: string;
+}
+
+const problemAt = (context: LineContext, message: string): DocProblem => ({
+  file: context.file,
+  line: context.line,
+  message,
+});
+
+const checkLink = (
+  context: LineContext,
+  linkText: string,
+  target: string,
+  exists: Exists
+): DocProblem[] => {
+  if (isExternal(target)) {
+    return [];
+  }
+
+  const resolved = resolveTarget(context.file, target);
+
+  if (!exists(resolved)) {
+    return [
+      problemAt(
+        context,
+        `link target "${target}" does not exist (resolved to ${resolved})`
+      ),
+    ];
+  }
+
+  const textNumber = /ADR-(?<n>\d{4})/u.exec(linkText)?.groups?.n;
+  const fileNumber = adrFilePattern.exec(resolved)?.groups?.number;
+
+  return textNumber !== undefined && textNumber !== fileNumber
+    ? [
+        problemAt(
+          context,
+          `link text says ADR-${textNumber} but points to ${resolved}`
+        ),
+      ]
+    : [];
+};
+
+const checkBareAdrs = (
+  context: LineContext,
+  linkedSpans: readonly (readonly [number, number])[]
+): DocProblem[] =>
+  [...context.text.matchAll(adrNumberPattern)].flatMap((match) =>
+    linkedSpans.some(([start, end]) => match.index >= start && match.index < end)
+      ? []
+      : [
+          problemAt(
+            context,
+            `bare ADR-${match.groups?.number ?? ""}: write it as a link to the ADR file, so a renumbering breaks the check and not the reader`
+          ),
+        ]
+  );
+
+const checkAdrTable = (context: LineContext): DocProblem[] =>
+  /\/adr\/[^/]+\.md$/u.test(context.file) &&
+  bareTableAdrPattern.test(context.text)
+    ? [
+        problemAt(
+          context,
+          "bare ADR number in a table cell: write it as a link to the ADR file"
+        ),
+      ]
+    : [];
+
 const checkLine = (
   file: string,
   line: string,
   lineNumber: number,
-  exists: (repoPath: string) => boolean
+  exists: Exists
 ): DocProblem[] => {
-  const problems: DocProblem[] = [];
-  const text = stripCode(line);
-  const linkedSpans: [number, number][] = [];
+  const context = { file, line: lineNumber, text: stripCode(line) };
+  const links = [...context.text.matchAll(linkPattern)];
 
-  for (const match of text.matchAll(linkPattern)) {
-    const { text: linkText = "", target = "" } = match.groups ?? {};
-    linkedSpans.push([match.index, match.index + match[0].length]);
+  const linkedSpans = links.map(
+    (match) => [match.index, match.index + match[0].length] as const
+  );
 
-    if (isExternal(target)) {
-      continue;
-    }
-
-    const resolved = resolveTarget(file, target);
-
-    if (!exists(resolved)) {
-      problems.push({
-        file,
-        line: lineNumber,
-        message: `link target "${target}" does not exist (resolved to ${resolved})`,
-      });
-      continue;
-    }
-
-    const textNumber = /ADR-(?<n>\d{4})/u.exec(linkText)?.groups?.n;
-    const fileNumber = adrFilePattern.exec(resolved)?.groups?.number;
-
-    if (textNumber !== undefined && textNumber !== fileNumber) {
-      problems.push({
-        file,
-        line: lineNumber,
-        message: `link text says ADR-${textNumber} but points to ${resolved}`,
-      });
-    }
-  }
-
-  for (const match of text.matchAll(adrNumberPattern)) {
-    const inLink = linkedSpans.some(
-      ([start, end]) => match.index >= start && match.index < end
-    );
-
-    if (!inLink) {
-      problems.push({
-        file,
-        line: lineNumber,
-        message: `bare ADR-${match.groups?.number ?? ""}: write it as a link to the ADR file, so a renumbering breaks the check and not the reader`,
-      });
-    }
-  }
-
-  if (/\/adr\/[^/]+\.md$/u.test(file) && bareTableAdrPattern.test(text)) {
-    problems.push({
-      file,
-      line: lineNumber,
-      message:
-        "bare ADR number in a table cell: write it as a link to the ADR file",
-    });
-  }
-
-  return problems;
+  return [
+    ...links.flatMap((match) =>
+      checkLink(context, match.groups?.text ?? "", match.groups?.target ?? "", exists)
+    ),
+    ...checkBareAdrs(context, linkedSpans),
+    ...checkAdrTable(context),
+  ];
 };
 
 export const checkMarkdown = (
   file: string,
   content: string,
-  exists: (repoPath: string) => boolean
+  exists: Exists
 ): DocProblem[] => {
   let inFence = false;
 
@@ -121,7 +150,7 @@ export const isCheckedDoc = (file: string) =>
         (index === 0 && (segment === "repos" || segment.startsWith(".")))
     );
 
-export interface SkillLayout {
+interface SkillLayout {
   readonly agentsSkills: readonly string[];
   readonly lockedSkills: readonly string[];
   readonly claudeSkillsDirLink: string | undefined;
