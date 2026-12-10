@@ -6,6 +6,8 @@ import type { DrainContext, WideEvent } from "evlog";
 import { app } from "#app/http.ts";
 import { wideEventLogger } from "#server/wide-events.ts";
 
+const SUCCESSFUL_REQUESTS = 50;
+
 const events: WideEvent[] = [];
 
 const capture = (context: DrainContext) => {
@@ -15,7 +17,7 @@ const capture = (context: DrainContext) => {
 const configProvider = ConfigProvider.layer(
   ConfigProvider.fromEnvRecord({
     APP_URL: "https://effect.be-monorepo.localhost/",
-    WIDE_EVENT_INFO_SAMPLE_RATE: "0",
+    NODE_ENV: "production",
   })
 );
 
@@ -33,13 +35,20 @@ const { dispose, handler } = HttpRouter.toWebHandler(
 describe("wide event sampling", () => {
   afterAll(async () => dispose());
 
-  it("should drop a successful request and keep a refused one when the info rate is 0", async () => {
-    await handler(new Request("http://localhost/openapi"));
+  it("should drop successful requests in production and keep every refused one", async () => {
+    await Promise.all(
+      Array.from({ length: SUCCESSFUL_REQUESTS }, async () =>
+        handler(new Request("http://localhost/openapi"))
+      )
+    );
     await handler(new Request("http://localhost/nope"));
 
-    assert.deepStrictEqual(
-      events.map(({ path, status }) => ({ path, status })),
-      [{ path: "/nope", status: 404 }]
+    const kept = events.map(({ path, status }) => ({ path, status }));
+
+    assert.deepInclude(kept, { path: "/nope", status: 404 });
+    assert.isBelow(
+      kept.filter(({ path }) => path === "/openapi").length,
+      SUCCESSFUL_REQUESTS
     );
   });
 });

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Exit } from "effect";
+import { ConfigProvider, Effect } from "effect";
 
 import { readWideEventConfig } from "./wide-events.ts";
 
@@ -12,73 +12,44 @@ const withEnv =
     );
 
 describe(readWideEventConfig, () => {
-  it.effect("should keep every info event when no rate is set", () =>
-    Effect.gen(function* defaultRate() {
+  it.effect("should keep every info event when NODE_ENV is not set", () =>
+    Effect.gen(function* noEnvironment() {
       const config = yield* readWideEventConfig().pipe(withEnv({}));
 
-      assert.strictEqual(config.sampling?.rates?.info, 100);
+      assert.strictEqual(config.sampling.rates.info, 100);
     })
   );
 
-  it.effect("should read the info rate from the environment", () =>
-    Effect.gen(function* setRate() {
+  it.effect("should keep every info event in development", () =>
+    Effect.gen(function* development() {
       const config = yield* readWideEventConfig().pipe(
-        withEnv({ WIDE_EVENT_INFO_SAMPLE_RATE: "10" })
+        withEnv({ NODE_ENV: "development" })
       );
 
-      assert.strictEqual(config.sampling?.rates?.info, 10);
+      assert.strictEqual(config.sampling.rates.info, 100);
     })
   );
 
-  it.effect("should accept the bounds 0 and 100", () =>
-    Effect.gen(function* bounds() {
-      const lowest = yield* readWideEventConfig().pipe(
-        withEnv({ WIDE_EVENT_INFO_SAMPLE_RATE: "0" })
+  it.effect("should keep 10% of info events in production", () =>
+    Effect.gen(function* production() {
+      const config = yield* readWideEventConfig().pipe(
+        withEnv({ NODE_ENV: "production" })
       );
 
-      const highest = yield* readWideEventConfig().pipe(
-        withEnv({ WIDE_EVENT_INFO_SAMPLE_RATE: "100" })
-      );
-
-      assert.deepStrictEqual(
-        [lowest.sampling.rates.info, highest.sampling.rates.info],
-        [0, 100]
-      );
+      assert.strictEqual(config.sampling.rates.info, 10);
     })
   );
 
   it.effect("should always keep a failed or a slow request", () =>
     Effect.gen(function* keepRules() {
-      const config = yield* readWideEventConfig().pipe(withEnv({}));
+      const config = yield* readWideEventConfig().pipe(
+        withEnv({ NODE_ENV: "production" })
+      );
 
-      assert.deepStrictEqual(config.sampling?.keep, [
+      assert.deepStrictEqual(config.sampling.keep, [
         { status: 400 },
         { duration: 2000 },
       ]);
-    })
-  );
-
-  it.effect("should refuse a rate of 101 at startup", () =>
-    Effect.gen(function* tooHigh() {
-      const exit = yield* Effect.exit(
-        readWideEventConfig().pipe(
-          withEnv({ WIDE_EVENT_INFO_SAMPLE_RATE: "101" })
-        )
-      );
-
-      assert.isTrue(Exit.isFailure(exit));
-    })
-  );
-
-  it.effect("should refuse a rate of -1 at startup", () =>
-    Effect.gen(function* tooLow() {
-      const exit = yield* Effect.exit(
-        readWideEventConfig().pipe(
-          withEnv({ WIDE_EVENT_INFO_SAMPLE_RATE: "-1" })
-        )
-      );
-
-      assert.isTrue(Exit.isFailure(exit));
     })
   );
 });

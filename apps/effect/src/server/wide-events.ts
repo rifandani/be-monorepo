@@ -7,20 +7,25 @@ import {
   createUserAgentEnricher,
 } from "evlog/enrichers";
 
-import { WIDE_EVENT_INFO_SAMPLE_RATE } from "#shared/config.ts";
+import { NODE_ENV } from "#shared/config.ts";
 import { SERVICE_NAME, SERVICE_VERSION } from "#shared/metadata.ts";
 
 import { pathOf } from "./probes.ts";
 
 const FAILED_STATUS = 400;
 const SLOW_MILLIS = 2000;
+const ALL_PERCENT = 100;
+const PRODUCTION_INFO_PERCENT = 10;
 
 export const readWideEventConfig = Effect.fn("readWideEventConfig")(
   function* wideEventConfig() {
-    const info = yield* WIDE_EVENT_INFO_SAMPLE_RATE;
+    const environment = yield* NODE_ENV;
+
+    const info =
+      environment === "production" ? PRODUCTION_INFO_PERCENT : ALL_PERCENT;
 
     return {
-      env: { service: SERVICE_NAME, version: SERVICE_VERSION },
+      env: { environment, service: SERVICE_NAME, version: SERVICE_VERSION },
       sampling: {
         keep: [{ status: FAILED_STATUS }, { duration: SLOW_MILLIS }],
         rates: { info },

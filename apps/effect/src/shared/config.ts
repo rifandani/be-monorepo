@@ -30,14 +30,9 @@ export const MAX_IN_FLIGHT_PROBES = Config.schema(
   "MAX_IN_FLIGHT_PROBES"
 ).pipe(Config.withDefault(DEFAULT_MAX_IN_FLIGHT_PROBES));
 
-const SampleRate = Schema.Int.check(
-  Schema.isBetween({ maximum: 100, minimum: 0 })
+export const NODE_ENV = Config.String("NODE_ENV").pipe(
+  Config.withDefault("development")
 );
-
-export const WIDE_EVENT_INFO_SAMPLE_RATE = Config.schema(
-  SampleRate,
-  "WIDE_EVENT_INFO_SAMPLE_RATE"
-).pipe(Config.withDefault(100));
 
 export const OTEL_EXPORTER_OTLP_ENDPOINT = Config.URL(
   "OTEL_EXPORTER_OTLP_ENDPOINT"
