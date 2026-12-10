@@ -33,7 +33,7 @@ When the result of an action depends on the actions before it (sign up, sign in,
 - Fake only `Date` (`vi.useFakeTimers({ toFake: ["Date"] })`), so that promises and timers continue to operate.
 - Include failure and restart commands. While a dependency fails, each request fails and the model does not change. After a restart, the stored data is the same. Check the invariants after each command, not in the next command.
 
-`apps/hono/tests/auth-flow.test.ts` is the first model test. It runs Better Auth with the production options, but with a `memoryAdapter`, because CI has no Postgres ([ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-routes-only.md)). Thus it calls `auth.handler` directly, not `app.request`. This is an exception to the ADR-0001 rule for `apps/*/tests`. When CI gets a database, the test can use Postgres with the same model and commands.
+`apps/hono/tests/auth-flow.test.ts` is the first model test. It runs Better Auth with the production options, but with a `memoryAdapter`, because CI has no Postgres ([ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-routes-only.md)). Thus it calls `auth.handler` directly, not `app.request`. This is an exception to the [ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-routes-only.md) rule for `apps/*/tests`. When CI gets a database, the test can use Postgres with the same model and commands.
 
 ## Considered options
 

@@ -23,8 +23,8 @@ Open your agent and run: `/getting-started set up this repo`
 
 ## 📦 Packages
 
-- [@workspace/typescript-config](./apps/typescript-config/README.md)
-- [@workspace/load](./apps/load/README.md)
+- [@workspace/typescript-config](./packages/typescript-config/README.md)
+- [@workspace/load](./packages/load/README.md)
 
 ## 📚 References
 

@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: [
+      "docs/*.test.ts",
       "hooks/*.test.ts",
       "policy/*.test.ts",
       "security/*.test.ts",

@@ -12,7 +12,7 @@ A timeout stops the wait. It does not stop the remote action, and it does not pr
 
 - In `apps/effect`, `withOutboundTimeout(operation)` wraps each outbound call. On timeout it fails with the tagged error `OutcomeUnknown`, which becomes an Infrastructure Fault, 504 ([ADR-0007](./0007-failures-have-three-classes.md)).
 - `OutcomeUnknown` is not a Refusal. After a Refusal the action did not occur. After Outcome Unknown it possibly occurred. Do not put the two in one error type.
-- Do not retry a non-idempotent operation after Outcome Unknown without an idempotency key. A retry without a key can charge one order two times. This narrows the "Retry" column of ADR-0007.
+- Do not retry a non-idempotent operation after Outcome Unknown without an idempotency key. A retry without a key can charge one order two times. This narrows the "Retry" column of [ADR-0007](./0007-failures-have-three-classes.md).
 - There are two timeout values, each in one place: the **inbound timeout** (the server waits for its handler, then answers 504) and the **outbound timeout** (a handler waits for one call). Do not write a timeout value in a handler. The outbound timeout must be shorter than the inbound timeout, or the server stops the request before the handler can see Outcome Unknown. A test checks this order.
 
 ## Bounded retries and idempotency

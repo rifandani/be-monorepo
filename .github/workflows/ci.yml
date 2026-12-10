@@ -121,6 +121,11 @@ jobs:
       - name: Lint and typecheck
         run: bun lint
 
+      # Relative doc links resolve, ADR references link to the right file,
+      # and .claude/skills points at .agents/skills.
+      - name: Check docs
+        run: bun run check:docs
+
   typerange:
     runs-on: ubuntu-latest
     steps:
