@@ -16,7 +16,8 @@
         "stryker.config.mjs",
         "scripts/security/sarif-severity-gate.ts",
         "scripts/hooks/block-git-hook-bypass.ts",
-        "scripts/spec/check-spec.ts"
+        "scripts/spec/check-spec.ts",
+        "scripts/policy/bun-test-guard.ts"
       ],
       "rules": {
         "unused-files": "off"

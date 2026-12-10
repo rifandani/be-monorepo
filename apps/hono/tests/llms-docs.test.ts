@@ -13,16 +13,7 @@ import { parseServerTimingHeader } from "./util.ts";
 describe("/llms-docs endpoint", () => {
   const appDatabaseDoc = `# Database
 
-- Use \`snake_case\` for table and column names.
 - On schema changes: \`bun hono db:gen\` then \`bun hono db:migrate\`; commit migration files.
-`;
-
-  const appObservabilityDoc = `# Observability
-
-- Request handlers: \`c.get('log').set()\` / \`.error()\` (evlog middleware)
-- Outside request scope: \`log\` from \`evlog\` (startup, shutdown, stores)
-- Errors: \`throw createError({ message, status, why, fix })\`; handle with \`parseError()\` in \`app.onError\`
-- Traces: \`@hono/otel\` + OTEL SDK in \`instrumentation.ts\`
 `;
 
   it("returns the app docs folder, each file followed by a blank line", async () => {
@@ -30,16 +21,17 @@ describe("/llms-docs endpoint", () => {
 
     expect(res.status).toBe(200);
 
-    const bodyInEitherReaddirOrder = [
-      `${appDatabaseDoc}\n\n${appObservabilityDoc}\n\n`,
-      `${appObservabilityDoc}\n\n${appDatabaseDoc}\n\n`,
-    ].map((text) => ({ length: 480, text, tokens: 120 }));
+    const text = `${appDatabaseDoc}\n\n`;
 
     const { links: _links, ...docs } = (await res.json()) as {
       links: unknown;
     };
 
-    expect(bodyInEitherReaddirOrder).toContainEqual(docs);
+    expect(docs).toStrictEqual({
+      length: text.length,
+      text,
+      tokens: text.length / 4,
+    });
   });
 
   it("links the next actions of the app contract as absolute links", async () => {

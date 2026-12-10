@@ -38,7 +38,7 @@ Finish(w1)   success: Closed period 2
 Finish(w2)   the late result of w2 settles in period 2: NoLateResultInNewPeriod fails
 ```
 
-Then compare with the code. If the model allows a step that the code cannot do, fix the model. If the code is wrong, fix it in a separate change that starts with a failing regression test (ADR-0001). Do not weaken the property.
+Then compare with the code. If the model allows a step that the code cannot do, fix the model. If the code is wrong, fix it in a separate change that starts with a failing regression test ([ADR-0001](./adr/0001-unit-tests-are-pure-module-logic-and-api-routes-only.md)). Do not weaken the property.
 
 ## Add a Broken Config
 

@@ -3,7 +3,13 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["hooks/*.test.ts", "security/*.test.ts", "spec/*.test.ts"],
+    include: [
+      "docs/*.test.ts",
+      "hooks/*.test.ts",
+      "policy/*.test.ts",
+      "security/*.test.ts",
+      "spec/*.test.ts",
+    ],
     name: "scripts",
     setupFiles: ["./vitest.setup.ts"],
   },

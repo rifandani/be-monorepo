@@ -21,7 +21,7 @@ The coverage gate of [ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-
 - One line, with `// Stryker disable next-line <Mutator>: <reason>` as the last line before the code. Put a long reason above it. A wrapped directive points at the wrong line.
 - Name the mutators. Do not use `all`.
 - A reason is mandatory. The HTML report shows it.
-- No `disable`/`restore` pairs, no file-scope disables, no `excludedMutations`. A range that is wider than one line is a scope decision for the coverage exclusions of ADR-0001.
+- No `disable`/`restore` pairs, no file-scope disables, no `excludedMutations`. A range that is wider than one line is a scope decision for the coverage exclusions of [ADR-0001](./0001-unit-tests-are-pure-module-logic-and-api-routes-only.md).
 
 ## A survivor is a candidate
 

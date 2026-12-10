@@ -46,6 +46,7 @@
     "load:effect:spike": "bun packages/load/src/app/run.ts effect spike",
     "load:effect:breakpoint": "bun packages/load/src/app/run.ts effect breakpoint",
     "check:all": "bun run check:boundaries && fallow --quiet",
+    "check:docs": "bun scripts/docs/check-docs.ts",
     "check:spec": "bun scripts/spec/check-spec.ts",
     "check:viz": "fallow viz --out .fallow/map.html",
     "check:fix": "fallow fix --yes --no-create-config",

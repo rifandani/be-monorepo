@@ -22,5 +22,3 @@ The rungs of the testing ladder and the reason for them: [ADR-0001](adr/0001-uni
 CI also runs checks that have no `package.json` command, all on rung 1: zizmor on the workflows, sherif on the workspace manifests, gitleaks on the history, and CodeQL with `scripts/security/sarif-severity-gate.ts`.
 
 Nothing runs on rung 6 yet. `dast.yml` is the only deployed check, and it scans nothing until a production URL is set.
-
-The other root scripts are not checks: `prepare`, `compose:up`, `maple:start`, `maple:stop`, `clean`, `repos:update`, `bump:deps`, `bump:skills`, `portless`, `cs`, `cs:v`, `lint:fix`, `lint:doctor`, `check:viz`, `check:fix`, and the `hono`, `effect` and `load` workspace filters.
