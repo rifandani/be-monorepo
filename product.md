@@ -22,6 +22,7 @@ A **coding agent** does the work for these two users. Problem: the agent must ch
 - Three health Probes (Startup, Liveness, Readiness) that answer with a Health Report. See [the Effect glossary](apps/effect/GLOSSARY.md) for these terms.
 - An OpenAPI document and a Scalar docs page that come from the contract.
 - OpenTelemetry traces, metrics and logs over OTLP, with Probe Silence and Server Timing.
+- One evlog Wide Event for each request, with head and tail sampling.
 - A Middleware Chain with CORS and CSRF on one Allowed Origin.
 - Admission Control, and a Bulkhead for the Probes.
 - A Circuit Breaker for outbound dependencies. No dependency uses it yet.
@@ -32,7 +33,6 @@ A **coding agent** does the work for these two users. Problem: the agent must ch
 - Better Auth session auth at `/api/auth/**`, with PostgreSQL and Drizzle.
 - The Better Auth rate limit.
 - `llms` docs routes that give agents the API documents as Markdown, with next-step links.
-- evlog wide-event logs.
 
 ### Engineering system
 

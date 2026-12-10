@@ -6,6 +6,8 @@ import {
   HttpServerError,
   HttpServerResponse,
 } from "effect/http";
+import type { LogLevel } from "evlog";
+import { EvlogLogger } from "evlog/effect";
 
 import { pathOf } from "./not-found.ts";
 
@@ -69,25 +71,31 @@ const errorBody = (status: number, cause: Cause.Cause<unknown>) => {
     : { fix: REFUSAL_FIX, location, message };
 };
 
-const logFailure = (status: number, cause: Cause.Cause<unknown>) => {
-  const failure = failureClass(status);
+const FAILURE_LEVELS = {
+  defect: "error",
+  fault: "warn",
+  refusal: "info",
+} as const satisfies Record<FailureClass, LogLevel>;
 
-  if (failure === "refusal") {
-    return Effect.logInfo("Request refused", cause);
-  }
-
-  if (failure === "fault") {
-    return Effect.logWarning("Request failed on a dependency", cause);
-  }
-
-  return Effect.logError("Request failed", cause);
-};
+const recordFailure = (status: number, cause: Cause.Cause<unknown>) =>
+  Effect.flatMap(Effect.serviceOption(EvlogLogger), (logger) =>
+    Option.match(logger, {
+      onNone: () => Effect.void,
+      onSome: (wideEvent) =>
+        Effect.sync(() => {
+          wideEvent.error(
+            Cause.prettyErrors(cause)[0] ?? new Error(SERVER_ERROR_MESSAGE)
+          );
+          wideEvent.setLevel(FAILURE_LEVELS[failureClass(status)]);
+        }),
+    })
+  );
 
 export const toErrorResponse = Effect.fn("toErrorResponse")(
   function* errorResponse(cause: Cause.Cause<unknown>) {
     const [response] = yield* HttpServerError.causeResponse(cause);
 
-    yield* logFailure(response.status, cause);
+    yield* recordFailure(response.status, cause);
 
     return Predicate.isTagged(response.body, "Empty")
       ? HttpServerResponse.setBody(

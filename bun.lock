@@ -39,6 +39,7 @@
         "@effect/platform-node": "4.1.7",
         "@opentelemetry/semantic-conventions": "1.45.0",
         "effect": "4.1.7",
+        "evlog": "2.37.1",
       },
       "devDependencies": {
         "@effect/language-service": "0.87.5",

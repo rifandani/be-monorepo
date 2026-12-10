@@ -2,8 +2,9 @@ import type { Layer as LayerType } from "effect";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { OtlpSerialization } from "effect/observability";
+import { loggerLayer } from "evlog/effect";
 
-import { observability } from "#server/observability.ts";
+import { observability, wideEventExport } from "#server/observability.ts";
 import { APP_TITLE, APP_URL, readAll } from "#shared/config.ts";
 
 import { app } from "./http.ts";
@@ -17,12 +18,16 @@ const banner = Effect.gen(function* banner() {
 
 export const main = <A, E, R>(platform: LayerType.Layer<A, E, R>) =>
   Layer.provide(
-    HttpRouter.serve(app).pipe(
+    HttpRouter.serve(app, { disableLogger: true }).pipe(
       Layer.provide(platform),
       Layer.provide(tracerDisabledForProbes),
       Layer.merge(Layer.effectDiscard(banner))
     ),
-    observability.pipe(
+    Layer.mergeAll(
+      observability,
+      wideEventExport,
+      loggerLayer().pipe(Layer.provide(observability))
+    ).pipe(
       Layer.provide([OtlpSerialization.layerProtobuf, FetchHttpClient.layer])
     )
   );

@@ -30,6 +30,10 @@ export const MAX_IN_FLIGHT_PROBES = Config.schema(
   "MAX_IN_FLIGHT_PROBES"
 ).pipe(Config.withDefault(DEFAULT_MAX_IN_FLIGHT_PROBES));
 
+export const NODE_ENV = Config.String("NODE_ENV").pipe(
+  Config.withDefault("development")
+);
+
 export const OTEL_EXPORTER_OTLP_ENDPOINT = Config.URL(
   "OTEL_EXPORTER_OTLP_ENDPOINT"
 );

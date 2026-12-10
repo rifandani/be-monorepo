@@ -26,7 +26,9 @@ The Effect v4 HTTP API app. It answers three health probes, serves its own OpenA
 
 **Probe Outcome**: Whether one probe call passed or failed, counted as a Metric rather than traced or logged. Probes are called too often, and say the same thing too reliably, to be worth one event each. _Avoid_: probe result event, health event
 
-**Probe Silence**: The rule that a probe call makes no event of its own — no per-request log line for any of the three, and no spans for the Startup Probe and the Liveness Probe. A deployment calls each one about once a second, and they answer the same thing, so an event each says nothing a Probe Outcome does not say better. The Readiness Probe keeps its span: it runs the Checks, so its span describes work. Which of the three that is, is declared on the Probe and not in the module that applies the rule. _Avoid_: probe filtering, log suppression
+**Wide Event**: The one log record for one unit of work, a request or a job. Context is added to it while the work runs, and it is emitted when the work ends. A Probe makes none (Probe Silence). _Avoid_: request log, access log, log line
+
+**Probe Silence**: The rule that a probe call makes no event of its own — no Wide Event for any of the three, and no spans for the Startup Probe and the Liveness Probe. A deployment calls each one about once a second, and they answer the same thing, so an event each says nothing a Probe Outcome does not say better. The Readiness Probe keeps its span: it runs the Checks, so its span describes work. Which of the three that is, is declared on the Probe and not in the module that applies the rule. _Avoid_: probe filtering, log suppression
 
 **Telemetry Backend**: The service that receives the traces, metrics and logs that this app exports over OTLP, and that people and agents query. One service for all three signals, so a log and its trace are in the same place. See [ADR-0011](../../docs/adr/0011-maple-is-the-telemetry-backend.md). _Avoid_: collector, LGTM, sink, Grafana
 
@@ -48,7 +50,7 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 ### Server
 
-**Middleware Chain**: The twelve global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
+**Middleware Chain**: The thirteen global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
 
 **Admission Control**: The limit on the number of requests in flight. A request takes one slot when it arrives and gives it back when its handler ends. When no slot is free, the app sheds the request. See [ADR-0009](../../docs/adr/0009-resilience-policy.md#admission-control-bulkheads-and-backpressure). _Avoid_: rate limiting, throttling
 

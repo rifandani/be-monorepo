@@ -14,7 +14,7 @@ import { secureHeaders } from "#server/secure-headers.ts";
 import { timeout } from "#server/timeout.ts";
 import { timing } from "#server/timing.ts";
 
-import { isProbePath, quietProbes } from "./probes.ts";
+import { isProbePath, quietProbes, wideEvents } from "./probes.ts";
 
 type MiddlewareLayer = Layer.Layer<
   never,
@@ -23,6 +23,7 @@ type MiddlewareLayer = Layer.Layer<
 >;
 
 export const CHAIN = [
+  { layer: wideEvents, name: "wideEvents" },
   { layer: requestId, name: "requestId" },
   { layer: metrics, name: "metrics" },
   { layer: quietProbes, name: "quietProbes" },
