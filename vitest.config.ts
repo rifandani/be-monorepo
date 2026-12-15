@@ -39,6 +39,7 @@ export default defineConfig({
         "apps/effect/src/app/main.ts",
         "apps/effect/src/app/bun.ts",
         "apps/effect/src/app/node.ts",
+        "apps/effect/src/app/cli-node.ts",
         "apps/effect/src/shared/config.ts",
         "apps/effect/src/server/observability.ts",
         "apps/hono/src/server/observability/evlog.ts",

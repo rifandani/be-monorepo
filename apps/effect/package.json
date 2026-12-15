@@ -17,6 +17,7 @@
     "node:dev:server": "dotenvx run --env-file=.env.dev -- node --watch src/app/node.ts",
     "node:dev": "portless run --name effect.be-monorepo --script node:dev:server",
     "node:start": "dotenvx run --env-file=.env.dev -- node ./src/app/node.ts",
+    "cli": "node ./src/app/cli-node.ts",
     "check:boundaries": "fallow architecture --boundaries --fail-on-issues --quiet"
   },
   "dependencies": {
