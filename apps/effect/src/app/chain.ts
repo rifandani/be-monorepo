@@ -9,14 +9,17 @@ import { csrf } from "#server/csrf.ts";
 import { onError } from "#server/error.ts";
 import { language } from "#server/language.ts";
 import { links } from "#server/links.ts";
+import { mcpBodyLimit } from "#server/mcp-body-limit.ts";
 import { metrics } from "#server/metrics.ts";
 import { notFound } from "#server/not-found.ts";
 import { requestId } from "#server/request-id.ts";
+import { matchStaticRoute } from "#server/route-match.ts";
 import { secureHeaders } from "#server/secure-headers.ts";
 import { timeout } from "#server/timeout.ts";
 import { timing } from "#server/timing.ts";
 
 import { DISCOVERY_LINKS } from "./discovery.ts";
+import { MCP_PATH } from "./paths.ts";
 import { isProbePath, quietProbes, wideEvents } from "./probes.ts";
 
 type MiddlewareLayer = Layer.Layer<
@@ -24,6 +27,8 @@ type MiddlewareLayer = Layer.Layer<
   Config.ConfigError,
   HttpRouter.HttpRouter
 >;
+
+const matchesMcp = matchStaticRoute(MCP_PATH);
 
 export const CHAIN = [
   { layer: wideEvents, name: "wideEvents" },
@@ -35,12 +40,13 @@ export const CHAIN = [
   { layer: quietProbes, name: "quietProbes" },
   { layer: secureHeaders, name: "secureHeaders" },
   { layer: links(DISCOVERY_LINKS), name: "links" },
-  { layer: cors, name: "cors" },
+  { layer: cors(matchesMcp), name: "cors" },
   { layer: admission(isProbePath), name: "admission" },
   { layer: timing, name: "timing" },
   { layer: timeout, name: "timeout" },
   { layer: language, name: "language" },
   { layer: csrf, name: "csrf" },
+  { layer: mcpBodyLimit(matchesMcp), name: "mcpBodyLimit" },
   { layer: onError, name: "onError" },
   { layer: notFound, name: "notFound" },
 ] as const satisfies readonly {
