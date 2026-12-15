@@ -36,7 +36,7 @@ export interface Contract {
   readonly paths: Readonly<Record<string, ContractPathItem>>;
 }
 
-export interface Operation {
+interface Operation {
   readonly description: string | undefined;
   readonly href: string;
   readonly method: string;
@@ -45,7 +45,7 @@ export interface Operation {
   readonly title: string;
 }
 
-export interface DocLink {
+interface DocLink {
   readonly description: string;
   readonly path: string;
   readonly title: string;
@@ -54,7 +54,7 @@ export interface DocLink {
 const nonEmpty = (value: string | undefined): string | undefined =>
   value === undefined || value.trim().length === 0 ? undefined : value.trim();
 
-export const absoluteUrl = (base: URL, path: string): string =>
+const absoluteUrl = (base: URL, path: string): string =>
   new URL(path, base.origin).href;
 
 export const operationsOf = (contract: Contract, base: URL): Operation[] =>
@@ -145,14 +145,14 @@ export const llmsTxt = (
   return `${lines.join("\n")}\n`;
 };
 
-export interface CatalogPaths {
+interface CatalogPaths {
   readonly guide: string;
   readonly openapi: string;
   readonly reference: string;
   readonly status: string;
 }
 
-export const OPENAPI_MEDIA_TYPE = "application/vnd.oai.openapi+json";
+const OPENAPI_MEDIA_TYPE = "application/vnd.oai.openapi+json";
 
 export const apiCatalog = (base: URL, paths: CatalogPaths): Linkset => ({
   linkset: [
@@ -172,7 +172,7 @@ export const apiCatalog = (base: URL, paths: CatalogPaths): Linkset => ({
   ],
 });
 
-export interface HeaderLinks {
+interface HeaderLinks {
   readonly catalog: string;
   readonly guide: string;
   readonly openapi: string;
@@ -196,7 +196,7 @@ export const TRAINING_CRAWLERS = [
   "meta-externalagent",
 ] as const;
 
-export interface RobotsRules {
+interface RobotsRules {
   readonly disallow: readonly string[];
   readonly guide: string;
 }

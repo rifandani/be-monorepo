@@ -19,7 +19,7 @@ export const SECURE_HEADERS = {
 const POWERED_BY = "x-powered-by";
 const CACHE_CONTROL = "cache-control";
 
-export const withSecureHeaders = (
+const withSecureHeaders = (
   response: HttpServerResponse.HttpServerResponse
 ): HttpServerResponse.HttpServerResponse => {
   const cacheControl = response.headers[CACHE_CONTROL];

@@ -42,17 +42,17 @@ const LinkContext = Schema.Struct({
   status: Schema.Array(Link),
 });
 
-export const Linkset = Schema.Struct({
+const LinksetSchema = Schema.Struct({
   linkset: Schema.Array(LinkContext),
 }).annotate({
   description: "The API catalog of this service, as an RFC 9727 linkset",
   identifier: "Linkset",
 });
 
-export interface Linkset extends Schema.Schema.Type<typeof Linkset> {}
+export interface Linkset extends Schema.Schema.Type<typeof LinksetSchema> {}
 
 const LinksetJson = HttpApiSchema.WithHeaders(
-  Linkset.pipe(HttpApiSchema.asJson({ contentType: LINKSET })),
+  LinksetSchema.pipe(HttpApiSchema.asJson({ contentType: LINKSET })),
   CacheHeaders
 );
 
