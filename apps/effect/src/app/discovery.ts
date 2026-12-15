@@ -31,7 +31,7 @@ const DOCS = [
   {
     description: "The read-only Health Probe tools over MCP HTTP.",
     path: MCP_PATH,
-    title: "MCP health probes",
+    title: "MCP Health Surface",
   },
   {
     description: "The OpenAPI 3.1 document of this API, as JSON.",
