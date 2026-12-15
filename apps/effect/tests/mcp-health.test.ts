@@ -347,8 +347,9 @@ describe("health probes over MCP", () => {
 
     assert.strictEqual(response.status, 503);
     assert.isTrue(result.isError);
+    assert.isUndefined(result.structuredContent);
     assert.deepStrictEqual(
-      result.structuredContent ?? JSON.parse(result.content[0]?.text ?? "null"),
+      JSON.parse(result.content[0]?.text ?? "null"),
       await response.json()
     );
     assert.notInclude(JSON.stringify(result), "private cause");
