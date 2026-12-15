@@ -9,7 +9,7 @@ import {
   imported,
   inlineValue,
   isCallback,
-  keyName,
+  propertyKeyName,
   memberName,
   runner,
   vitest,
@@ -89,7 +89,7 @@ const destructuredRunners = (
   const path = effectPath(source, node);
 
   return parent.id.properties.filter((property) => {
-    const name = keyName(property);
+    const name = propertyKeyName(property);
 
     return name !== undefined && isRunnerPath([...path, name]);
   });

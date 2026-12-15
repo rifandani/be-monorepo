@@ -11,7 +11,7 @@ import {
   imported,
   inlineValue,
   isCallback,
-  keyName,
+  propertyKeyName,
   matchesImport,
   returnExpressions,
   runner,
@@ -40,7 +40,8 @@ const objectFields = (node: ESTree.Node | undefined | null) =>
     : [];
 
 const fieldValue = (node: ESTree.Node | undefined, name: string) =>
-  objectFields(node).find((property) => keyName(property) === name)?.value;
+  objectFields(node).find((property) => propertyKeyName(property) === name)
+    ?.value;
 
 export const noFlakeMasking = defineRule({
   meta: {
@@ -100,7 +101,7 @@ export const noFlakeMasking = defineRule({
       supportsRetry = true
     ) {
       for (const property of objectFields(inlineValue(source, node))) {
-        const key = keyName(property);
+        const key = propertyKeyName(property);
 
         if (
           check === "retry" &&
