@@ -4,27 +4,6 @@
 
 Using `HttpApiScalar` to generate OpenAPI docs. The OpenAPI generated schema is available at `https://effect.be-monorepo.localhost/openapi`, and the OpenAPI docs are available at `https://effect.be-monorepo.localhost/openapi/docs`.
 
-## Agent discovery
-
-The app tells agents where its documents are. All URLs below are on the app origin.
-
-| Path | What it gives |
-| --- | --- |
-| `/llms.txt` | The Agent Guide: the API, its operations and the next actions, as Markdown. |
-| `/robots.txt` | The crawl rules and the Content Signal (`search=yes, ai-input=yes, ai-train=no`). |
-| `/.well-known/api-catalog` | The RFC 9727 API Catalog, as `application/linkset+json`. |
-| `Link` header | On each response: the Agent Guide, the OpenAPI document, the reference page and the API Catalog (RFC 8288). |
-
-Check them with:
-
-```bash
-curl -sI https://effect.be-monorepo.localhost/health/live | grep -i '^link:'
-curl -s https://effect.be-monorepo.localhost/llms.txt
-curl -s https://effect.be-monorepo.localhost/.well-known/api-catalog
-```
-
-A fork changes the crawl rules in `src/app/discovery.ts` and the crawler list in `src/features/discovery/documents.ts`.
-
 ## TODO 1
 
 These features are in `apps/hono`, but not in this app. If these all are done, then we can remove `apps/hono` completely.
