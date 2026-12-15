@@ -15,7 +15,7 @@ export const memberName = (node: ESTree.MemberExpression) =>
     ? undefined
     : propertyName(node.property);
 
-export const keyName = (node: ESTree.Node) =>
+export const propertyKeyName = (node: ESTree.Node) =>
   node.type === "Property" && !node.computed
     ? propertyName(node.key)
     : undefined;
@@ -88,7 +88,7 @@ const alchemyBinding = (
           prop.value.name === name
       );
 
-      const key = field && keyName(field);
+      const key = field && propertyKeyName(field);
 
       return key === undefined ? undefined : { from: alchemy, names: [key] };
     }
