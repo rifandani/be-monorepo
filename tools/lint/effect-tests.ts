@@ -1,7 +1,19 @@
 import { definePlugin, defineRule } from "@oxlint/plugins";
 import type { ESTree, SourceCode } from "@oxlint/plugins";
 
-import { imported, vitest } from "./landmines/syntax.ts";
+import {
+  contains,
+  returnedExpressions,
+} from "./anti-slop-effect/shared/effect-modules.ts";
+import {
+  imported,
+  inlineValue,
+  isCallback,
+  keyName,
+  memberName,
+  runner,
+  vitest,
+} from "./landmines/syntax.ts";
 
 const TEST_FILE_PATTERN = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
@@ -20,39 +32,100 @@ const EFFECT_RUNTIME_METHODS = new Set([
   "runSyncWith",
 ]);
 
-const manualRunnerName = (callee: ESTree.Node): string | undefined => {
+const TEST_DIRECTORY_PATTERN = /(?:^|\/)tests\//u;
+
+const isTestFile = (path: string) => {
+  const filename = path.replaceAll("\\", "/");
+
+  return (
+    TEST_FILE_PATTERN.test(filename) || TEST_DIRECTORY_PATTERN.test(filename)
+  );
+};
+
+const EFFECT_SUBPATH = "effect/";
+
+const effectPath = (source: SourceCode, callee: ESTree.Node) => {
+  const ref = imported(source, callee, false);
+
+  const from = ref?.from ?? "";
+  const names = ref?.names ?? [];
+
+  if (from === "effect") {
+    return names;
+  }
+
+  return from.startsWith(EFFECT_SUBPATH)
+    ? [from.slice(EFFECT_SUBPATH.length), ...names]
+    : [];
+};
+
+const isRunnerPath = ([module, method, ...rest]: readonly string[]) => {
+  if (method === undefined || rest.length > 0) {
+    return false;
+  }
+
+  return module === "Effect"
+    ? EFFECT_RUNTIME_METHODS.has(method)
+    : module === "ManagedRuntime" && method === "make";
+};
+
+const isManualRunner = (source: SourceCode, node: ESTree.Node) =>
+  isRunnerPath(effectPath(source, node));
+
+const destructuredRunners = (
+  source: SourceCode,
+  node: ESTree.Node
+): ESTree.Node[] => {
+  const { parent } = node;
+
   if (
-    callee.type !== "MemberExpression" ||
-    callee.object.type !== "Identifier" ||
-    callee.property.type !== "Identifier"
+    parent?.type !== "VariableDeclarator" ||
+    parent.init !== node ||
+    parent.id.type !== "ObjectPattern"
   ) {
-    return undefined;
+    return [];
   }
 
-  const object = callee.object.name;
-  const method = callee.property.name;
+  const path = effectPath(source, node);
 
-  if (object === "Effect" && EFFECT_RUNTIME_METHODS.has(method)) {
-    return `Effect.${method}`;
+  return parent.id.properties.filter((property) => {
+    const name = keyName(property);
+
+    return name !== undefined && isRunnerPath([...path, name]);
+  });
+};
+
+const manualRunnersAt = (
+  source: SourceCode,
+  node: ESTree.Node
+): ESTree.Node[] => {
+  if (isManualRunner(source, node)) {
+    return [node];
   }
 
-  if (object === "ManagedRuntime" && method === "make") {
-    return "ManagedRuntime.make";
-  }
+  const { parent } = node;
 
-  return undefined;
+  return parent?.type === "MemberExpression" && parent.object === node
+    ? manualRunnersAt(source, parent)
+    : destructuredRunners(source, node);
 };
 
 export const noManualEffectRuntimeInTests = defineRule({
   create(context) {
-    if (!TEST_FILE_PATTERN.test(context.filename)) {
+    if (!isTestFile(context.filename)) {
       return {};
     }
 
+    const source = context.sourceCode;
+
     return {
-      CallExpression(node) {
-        if (manualRunnerName(node.callee) !== undefined) {
-          context.report({ messageId: "manualRunner", node: node.callee });
+      ImportDeclaration(node) {
+        for (const variable of source.getDeclaredVariables(node)) {
+          for (const { identifier } of variable.references) {
+            for (const manualRunner of manualRunnersAt(source, identifier)) {
+              context.report({ messageId: "manualRunner", node: manualRunner });
+            }
+          }
         }
       },
     };
@@ -70,7 +143,118 @@ export const noManualEffectRuntimeInTests = defineRule({
   },
 });
 
-const TEST_DIRECTORY_PATTERN = /(?:^|\/)tests\//u;
+const MAX_BINDING_DEPTH = 4;
+
+const pipeParts = (source: SourceCode, call: ESTree.CallExpression) => {
+  const { callee } = call;
+
+  if (callee.type === "MemberExpression" && memberName(callee) === "pipe") {
+    return { operators: call.arguments, subject: callee.object };
+  }
+
+  const name = effectPath(source, callee).join(".");
+  const [subject, ...operators] = call.arguments;
+
+  return subject !== undefined && (name === "pipe" || name === "Function.pipe")
+    ? { operators, subject }
+    : undefined;
+};
+
+const runsEffect = (source: SourceCode, operator: ESTree.Node) =>
+  contains(
+    inlineValue(source, operator) ?? operator,
+    (node) =>
+      (node.type === "Identifier" && EFFECT_RUNTIME_METHODS.has(node.name)) ||
+      isManualRunner(source, node)
+  );
+
+const isEffect = (
+  source: SourceCode,
+  node: ESTree.Node,
+  depth: number
+): boolean => {
+  const value = inlineValue(source, node);
+
+  if (value === undefined || depth > MAX_BINDING_DEPTH) {
+    return false;
+  }
+
+  if (value !== node) {
+    return isEffect(source, value, depth + 1);
+  }
+
+  if (node.type !== "CallExpression") {
+    return false;
+  }
+
+  const piped = pipeParts(source, node);
+
+  if (piped !== undefined) {
+    return (
+      isEffect(source, piped.subject, depth) &&
+      !piped.operators.some((operator) => runsEffect(source, operator))
+    );
+  }
+
+  const [module, method] = effectPath(source, node.callee);
+
+  return (
+    module === "Effect" &&
+    method !== undefined &&
+    !isManualRunner(source, node.callee)
+  );
+};
+
+const PLAIN_TESTS = new Set(["it", "test"]);
+
+const EFFECT_TESTS = new Set(["effect", "live"]);
+
+const isPlainTest = (source: SourceCode, call: ESTree.CallExpression) => {
+  const test = runner(source, call);
+
+  return (
+    test !== undefined &&
+    !test.alchemy &&
+    PLAIN_TESTS.has(test.name) &&
+    !test.members.some((member) => EFFECT_TESTS.has(member))
+  );
+};
+
+export const noUnrunEffectInTest = defineRule({
+  create(context) {
+    const source = context.sourceCode;
+
+    return {
+      CallExpression(node) {
+        if (!isPlainTest(source, node)) {
+          return;
+        }
+
+        const returned = node.arguments
+          .map((argument) => inlineValue(source, argument))
+          .filter(isCallback)
+          .flatMap(returnedExpressions);
+
+        for (const expression of returned) {
+          if (isEffect(source, expression, 0)) {
+            context.report({ messageId: "unrunEffect", node: expression });
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    docs: {
+      description:
+        "Disallow a plain it or test callback that returns an Effect, because Vitest does not run it.",
+    },
+    messages: {
+      unrunEffect:
+        "This test returns an Effect that never runs. Vitest does not run an Effect that a plain `it` or `test` returns, so the test passes and checks nothing. Fix: use `it.effect(...)` from `@effect/vitest`.",
+    },
+    type: "problem",
+  },
+});
 
 const MODULE_MOCKS = new Set(["mock", "doMock"]);
 
@@ -94,23 +278,6 @@ const vitestMethod = (source: SourceCode, callee: ESTree.Node) => {
 
 const rootCallee = (node: ESTree.Node): ESTree.Node =>
   node.type === "CallExpression" ? rootCallee(node.callee) : node;
-
-const EFFECT_SUBPATH = "effect/";
-
-const effectPath = (source: SourceCode, callee: ESTree.Node) => {
-  const ref = imported(source, callee, false);
-
-  const from = ref?.from ?? "";
-  const names = ref?.names ?? [];
-
-  if (from === "effect") {
-    return names;
-  }
-
-  return from.startsWith(EFFECT_SUBPATH)
-    ? [from.slice(EFFECT_SUBPATH.length), ...names]
-    : [];
-};
 
 const providesProgram = (call: ESTree.CallExpression, child: ESTree.Node) =>
   call.arguments.length > 2 && call.arguments[0] === child;
@@ -191,8 +358,6 @@ const VALUE_WRAPPERS = new Set([
   "TSSatisfiesExpression",
 ]);
 
-const MAX_BINDING_DEPTH = 4;
-
 const declaratorOf = (node: ESTree.Node): ESTree.VariableDeclarator | null => {
   let child: ESTree.Node = node;
   let current = node.parent;
@@ -243,12 +408,7 @@ const spiesOnConsole = (node: ESTree.CallExpression) => {
 
 export const supplyServicesThroughLayers = defineRule({
   create(context) {
-    const filename = context.filename.replaceAll("\\", "/");
-
-    if (
-      !TEST_FILE_PATTERN.test(filename) &&
-      !TEST_DIRECTORY_PATTERN.test(filename)
-    ) {
+    if (!isTestFile(context.filename)) {
       return {};
     }
 
@@ -291,6 +451,7 @@ export default definePlugin({
   meta: { name: "effect-tests" },
   rules: {
     "no-manual-effect-runtime-in-tests": noManualEffectRuntimeInTests,
+    "no-unrun-effect-in-test": noUnrunEffectInTest,
     "supply-services-through-layers": supplyServicesThroughLayers,
   },
 });

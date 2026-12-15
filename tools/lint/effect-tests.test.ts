@@ -2,6 +2,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 
 import {
   noManualEffectRuntimeInTests as rule,
+  noUnrunEffectInTest,
   supplyServicesThroughLayers,
 } from "./effect-tests.ts";
 
@@ -16,24 +17,66 @@ const reported = (code: string) => ({
   errors: [{ messageId: "manualRunner" }],
 });
 
+const effectModule = 'import { Effect } from "effect";';
+const runtimeModule = 'import { ManagedRuntime } from "effect";';
+const manualRun = `${effectModule} Effect.runSync(program);`;
+
 tester.run("no-manual-effect-runtime-in-tests", rule, {
   valid: [
-    inTest('it.effect("should read", () => Effect.succeed(1));'),
-    inTest("const program = Effect.map(Effect.succeed(1), String);"),
+    inTest(
+      `${effectModule} it.effect("should read", () => Effect.succeed(1));`
+    ),
+    inTest(
+      `${effectModule} const program = Effect.map(Effect.succeed(1), String);`
+    ),
+    inTest(`${effectModule} const { succeed } = Effect; succeed(1);`),
     inTest("runtime.runSync(program);"),
-    inTest("Other.runSync(program);"),
-    { code: "Effect.runSync(program);", filename: "src/main.ts" },
-    { code: "Effect.runPromise(program);", filename: "src/user.ts" },
+    inTest("const Effect = { runSync: (f) => f() }; Effect.runSync(program);"),
+    inTest(
+      `${effectModule} const run = (Effect) => Effect.runSync(program); run(fake);`
+    ),
+    inTest('import { Effect } from "./fake.ts"; Effect.runSync(program);'),
+    inTest(
+      'import { runSync } from "effect/Effect"; const options = { runSync: 1 }; options.runSync;'
+    ),
+    { code: manualRun, filename: "src/main.ts" },
+    {
+      code: `${effectModule} Effect.runPromise(program);`,
+      filename: "src/user.ts",
+    },
   ],
   invalid: [
-    reported("Effect.runSync(program);"),
-    reported("await Effect.runPromise(program);"),
-    reported("Effect.runFork(program);"),
-    reported("Effect.runPromiseExit(program);"),
-    reported("ManagedRuntime.make(layer);"),
+    reported(manualRun),
+    reported(`${effectModule} await Effect.runPromise(program);`),
+    reported(`${effectModule} Effect.runFork(program);`),
+    reported(`${effectModule} Effect.runPromiseExit(program);`),
+    reported(`${runtimeModule} ManagedRuntime.make(layer);`),
+    reported(`${effectModule} program.pipe(Effect.runSync);`),
+    reported(
+      'import { Effect, pipe } from "effect"; pipe(program, Effect.runSync);'
+    ),
+    reported(`${effectModule} const run = Effect.runSync;`),
+    reported(`${effectModule} Effect["runSync"](program);`),
+    reported('import { Effect as Fx } from "effect"; Fx.runSync(program);'),
+    reported('import * as Eff from "effect/Effect"; Eff.runSync(program);'),
+    reported('import { runSync } from "effect/Effect"; runSync(program);'),
+    reported(
+      'import { runPromise as go } from "effect/Effect"; await go(program);'
+    ),
+    reported(`${effectModule} const { runSync } = Effect; runSync(program);`),
+    reported(
+      `${effectModule} const { runSync: go, succeed } = Effect; go(succeed(1));`
+    ),
+    reported(`${runtimeModule} const { make } = ManagedRuntime; make(layer);`),
+    reported('import * as E from "effect"; E.Effect.runSync(program);'),
     {
-      code: "Effect.runSync(program);",
+      code: manualRun,
       filename: "src/user.spec.tsx",
+      errors: [{ messageId: "manualRunner" }],
+    },
+    {
+      code: manualRun,
+      filename: "apps/effect/tests/helper.ts",
       errors: [{ messageId: "manualRunner" }],
     },
   ],
@@ -199,6 +242,117 @@ tester.run("supply-services-through-layers", supplyServicesThroughLayers, {
       code: `${vitest} vi.mock("#app/db.ts");`,
       filename: "apps/effect/src/features/users/service.test.ts",
       errors: [{ messageId: "moduleMock" }],
+    },
+  ],
+});
+
+const testImports = `import { it, layer, test } from "@effect/vitest"; ${effectModule}`;
+
+const unrun = (code: string) => ({
+  ...inTest(code),
+  errors: [{ messageId: "unrunEffect" }],
+});
+
+tester.run("no-unrun-effect-in-test", noUnrunEffectInTest, {
+  valid: [
+    inTest(
+      `${testImports} it.effect("reads", () => Effect.sync(() => expect(1).toBe(1)));`
+    ),
+    inTest(
+      `${testImports} it.live("reads", () => Effect.gen(function* () { yield* read; }));`
+    ),
+    inTest(`${testImports} it.effect.skip("reads", () => Effect.succeed(1));`),
+    inTest(
+      `${testImports} it.effect.each([1])("reads", (n) => Effect.succeed(n));`
+    ),
+    inTest(
+      `${testImports} layer(Users)("users", (it) => { it.effect("reads", () => Effect.succeed(1)); });`
+    ),
+    inTest(`${testImports} it("adds", () => { expect(1 + 1).toBe(2); });`),
+    inTest(
+      `${testImports} it("builds", () => { const program = Effect.succeed(1); expect(program).toBeDefined(); });`
+    ),
+    inTest(`${testImports} it("runs", () => Effect.runPromise(program));`),
+    inTest(
+      `${testImports} it("runs", () => Effect.succeed(1).pipe(Effect.runPromise));`
+    ),
+    inTest(
+      `${testImports} it("runs", () => Effect.succeed(1).pipe(Effect.runPromiseWith(services)));`
+    ),
+    inTest(
+      `${testImports} const Effect2 = { sync: (f) => f() }; it("reads", () => Effect2.sync(read));`
+    ),
+    inTest(
+      `import { it } from "./runner.ts"; ${effectModule} it("reads", () => Effect.succeed(1));`
+    ),
+    inTest(
+      `${testImports} it("runs", () => Effect.succeed(1).pipe(runtime.runPromise));`
+    ),
+    inTest(
+      `${testImports} it("runs", () => Effect.succeed(1).pipe((e) => runtime.runPromise(e)));`
+    ),
+    inTest(
+      `${testImports} const go = Effect.runPromise; it("runs", () => Effect.succeed(1).pipe(go));`
+    ),
+    inTest(
+      `${testImports} it("builds", () => { const make = () => { return Effect.succeed(1); }; expect(make).toBeDefined(); });`
+    ),
+    inTest(`${testImports} const a = b; const b = a; it("loops", () => a);`),
+    inTest(
+      `${testImports} import { makeProgram } from "./program.ts"; it("is a known limit: the rule reads syntax, not types", () => makeProgram());`
+    ),
+  ],
+  invalid: [
+    unrun(
+      `${testImports} it("reads", () => Effect.sync(() => expect(1).toBe(2)));`
+    ),
+    unrun(
+      `${testImports} it("reads", () => Effect.gen(function* () { expect(yield* read).toBe(2); }));`
+    ),
+    unrun(`${testImports} it("reads", () => { return Effect.succeed(1); });`),
+    unrun(
+      `${testImports} it("reads", () => { const program = Effect.succeed(1); return program; });`
+    ),
+    unrun(
+      `${testImports} const program = Effect.succeed(1); it("reads", () => program);`
+    ),
+    unrun(
+      `${testImports} const program = Effect.succeed(1); it("reads", () => program.pipe(Effect.map(String)));`
+    ),
+    unrun(
+      `${testImports} it("reads", () => Effect.succeed(1).pipe(Effect.map(String)));`
+    ),
+    unrun(
+      `import { it } from "vitest"; import { Effect, pipe } from "effect"; it("reads", () => pipe(Effect.succeed(1), Effect.map(String)));`
+    ),
+    unrun(
+      `${testImports} it("reads", () => { if (ready) { return Effect.succeed(1); } });`
+    ),
+    unrun(
+      `${testImports} it("reads", () => { try { return Effect.succeed(1); } finally { close(); } });`
+    ),
+    unrun(`${testImports} test("reads", async () => Effect.succeed(1));`),
+    unrun(
+      `${testImports} it("reads", function () { return Effect.succeed(1); });`
+    ),
+    unrun(
+      `${testImports} it("reads", { timeout: 100 }, () => Effect.succeed(1));`
+    ),
+    unrun(`${testImports} it.each([1])("reads %s", (n) => Effect.succeed(n));`),
+    unrun(`${testImports} it.only("reads", () => Effect.succeed(1));`),
+    unrun(
+      `import { it } from "vitest"; import * as Eff from "effect/Effect"; it("reads", () => Eff.succeed(1));`
+    ),
+    unrun(
+      `${testImports} layer(Users)("users", (it) => { it("reads", () => Effect.succeed(1)); });`
+    ),
+    unrun(
+      `${testImports} it.layer(Users)("users", (it) => { it("reads", () => Effect.succeed(1)); });`
+    ),
+    {
+      code: `${testImports} it("reads", () => Effect.succeed(1));`,
+      filename: "apps/effect/tests/shared-cases.ts",
+      errors: [{ messageId: "unrunEffect" }],
     },
   ],
 });

@@ -55,6 +55,7 @@ export default defineConfig({
     "comments/no-comments": "error",
     "comments/directive-reason": "error",
     "effect-tests/no-manual-effect-runtime-in-tests": "error",
+    "effect-tests/no-unrun-effect-in-test": "error",
     "anti-slop-effect/bounded-owned-concurrency": "error",
     "anti-slop-effect/bounded-retry": "error",
     "anti-slop-effect/no-array-method-this-argument": "error",
