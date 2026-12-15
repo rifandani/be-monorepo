@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "entry": [
-    "src/app/{index,main,node,bun}.{ts,tsx,js,jsx}",
+    "src/app/{index,main,node,bun,cli-node}.{ts,tsx,js,jsx}",
     "packages/load/src/app/run.ts",
     "packages/load/src/features/*/index.ts"
   ],

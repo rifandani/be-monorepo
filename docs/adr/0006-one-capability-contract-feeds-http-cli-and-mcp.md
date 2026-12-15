@@ -7,7 +7,7 @@ status: accepted
 If `apps/effect` adds a CLI or an MCP server, each surface could get its own handlers and schemas, and the definitions of one action would drift. We decide that one schema-typed contract and one handler serve each surface.
 
 - Each `src/features/<name>/api.ts` owns the contract of its feature: endpoints, payloads, success schemas and error schemas. It holds no handler and imports no transport code.
-- `src/app/` binds one handler to each operation, and projects the contract onto each surface (`http.ts` and `mcp.ts` today; CLI is planned). A projection decodes input, calls the handler and encodes the result. It adds no behaviour.
+- `src/app/` binds one handler to each operation, and projects the contract onto each surface (`http.ts`, `mcp.ts` and `cli.ts`). A projection decodes input, calls the handler and encodes the result. It adds no behaviour.
 - An action that is not in the contract is on no surface. A rule change is one change to the handler.
 - OpenAPI is output, never input. No surface reads the OpenAPI document. All surfaces read the schemas of the contract.
 
@@ -19,6 +19,13 @@ The surfaces stay in `src/app/`, so the zone rules of [ADR-0004](./0004-follow-t
 - Take the description from the schema annotations. Do not write a second one.
 - Expose only the actions that HTTP exposes.
 - Keep code mode out of the default tool list. The client opts in.
+
+## CLI commands
+
+- Name the command path after the group and the operation (`health ready`).
+- Print the encoded success or the encoded error as JSON on stdout. Logs go to stderr.
+- Exit with 0 on success, and not 0 on an error of the contract.
+- Expose an operation only when its answer is about the service, not about the CLI process. `health startup` and `health live` report on the CLI process, so the CLI does not have them.
 
 ## References
 

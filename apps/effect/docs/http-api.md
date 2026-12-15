@@ -33,3 +33,19 @@ A browser can send the MCP request headers from the Allowed Origin. The server
 rejects an MCP POST larger than 16 KiB with status 413. The Agent Guide lists
 `/mcp` as a transport link, like the OpenAPI document. The Health contract
 defines the operations on both surfaces.
+
+## CLI Health Command
+
+Run `bun run cli health ready` in `apps/effect`. The script starts
+`src/app/cli-node.ts`, which also runs on Bun. The command calls the same
+readiness handler as the Readiness Probe and the MCP tool. It prints the Health
+Report as JSON on stdout, with the same body as the Readiness Probe. Logs go to
+stderr. The exit code is 0 when the service is ready. It is not 0 when the
+report is `Unhealthy`, and not 0 for a usage error or a Defect.
+
+The command runs the Readiness Checks in the CLI process, with the
+configuration of that process. It does not ask a running service. The CLI
+exports no traces or metrics.
+
+The CLI has no `startup` or `live` command. In a CLI, these probes report on
+the CLI process, not on the running service.

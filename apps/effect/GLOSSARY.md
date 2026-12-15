@@ -36,6 +36,8 @@ The Effect v4 HTTP API app. It answers three health probes, serves its own OpenA
 
 **MCP Health Surface**: The read-only tools at `/mcp` that use the Health contract and handlers. The Agent Guide lists the Surface as a transport link. _Avoid_: MCP API clone, MCP endpoint catalog
 
+**CLI Health Command**: The `health ready` command of the CLI. It uses the Health contract and the readiness handler, and runs the Readiness Checks in the CLI process. _Avoid_: health script, probe CLI
+
 **Agent Guide**: The Markdown page at `/llms.txt` (llmstxt.org) that tells an agent what this API is, which operations it has and which actions come next. It is made from the `HttpApi` contract at startup, so it cannot name an operation that the contract does not have. See [ADR-0008](../../docs/adr/0008-agent-facing-responses-link-to-the-next-step.md). _Avoid_: llms page, AI docs
 
 **API Catalog**: The RFC 9727 linkset at `/.well-known/api-catalog` that links the OpenAPI document, the reference page, the Agent Guide and the Readiness Probe. _Avoid_: service registry, manifest
