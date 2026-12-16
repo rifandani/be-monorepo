@@ -299,6 +299,17 @@ describe("app routes", () => {
     assert.include(response.headers.get("set-cookie") ?? "", "language=id");
   });
 
+  it("does not cache a language that the client refused", async () => {
+    const response = await handler(
+      new Request("http://localhost/health/live", {
+        headers: { "accept-language": "fr, id;q=0" },
+      })
+    );
+
+    assert.strictEqual(response.status, 200);
+    assert.isNull(response.headers.get("set-cookie"));
+  });
+
   it("does not cache the fallback language", async () => {
     const response = await handler(new Request("http://localhost/"));
 
