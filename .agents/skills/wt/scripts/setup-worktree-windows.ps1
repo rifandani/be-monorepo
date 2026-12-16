@@ -28,18 +28,18 @@ foreach ($f in @('.env.dev', '.env.prod', '.env.local')) {
   }
 }
 
+$example = Join-Path $HonoDir 'env.example'
 foreach ($envName in @('dev', 'prod')) {
   $target = Join-Path $HonoDir ".env.$envName"
-  $example = Join-Path $HonoDir ".env.$envName.example"
   if (-not (Test-Path $target) -and (Test-Path $example)) {
     Copy-Item $example $target -Force
-    Write-Host "    seeded .env.$envName from example"
+    Write-Host "    seeded .env.$envName from env.example"
     $copied++
   }
 }
 
 if ($copied -eq 0) {
-  Write-Host "    warning: no hono env files found in $Root/$HonoDir (copy *.example manually)"
+  Write-Host "    warning: no hono env files found in $Root/$HonoDir (copy env.example manually)"
 }
 
 Write-Host '==> Checking portless (required for bun hono dev)'

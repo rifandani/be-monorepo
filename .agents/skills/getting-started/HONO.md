@@ -8,7 +8,7 @@ The paths are relative to `apps/hono`.
 | --- | --- |
 | `package.json` | `description` ("Bulletproof Hono 4 template") and `author`. The `name` is also the OpenTelemetry service name (`src/shared/constants/global.ts`). Ask before you change it, because the workspace commands use it. |
 | `package.json` | The portless name in the `dev` and `node:dev` scripts |
-| `.env.example` | `APP_TITLE` and `APP_URL` (`https://hono.<project>.localhost`). Do the same in the other env files of the user. |
+| `env.example` | `APP_TITLE` and `APP_URL` (`https://hono.<project>.localhost`). Do the same in the other env files of the user. |
 | `src/app/routes.ts` | The OpenAPI `description` ("API documentation for the Hono app") |
 | `README.md` | The local URLs |
 

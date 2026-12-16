@@ -9,7 +9,7 @@ You need four things:
 
 1. **Docker**, running. ZAP runs in a container. Nothing is installed on your machine.
 2. **Postgres**, from `bun compose:up`.
-3. **`apps/hono/.env.dev`**. Copy it from `apps/hono/.env.example`.
+3. **`apps/hono/.env.dev`**. Copy it from `apps/hono/env.example`.
 4. **A seeded database**. You will do this in step 2.
 
 Check Docker first, because every command below fails without it:
