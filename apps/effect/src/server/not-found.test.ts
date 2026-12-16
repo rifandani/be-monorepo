@@ -47,17 +47,26 @@ describe(pathOf, () => {
     assert.strictEqual(pathOf("/nope?page=2&sort=asc"), "/nope");
   });
 
+  it("drops a fragment", () => {
+    assert.strictEqual(pathOf("/nope#top"), "/nope");
+  });
+
+  it("drops both, whichever comes first", () => {
+    assert.strictEqual(pathOf("/nope#top?page=2"), "/nope");
+    assert.strictEqual(pathOf("/nope?page=2#top"), "/nope");
+  });
+
   it("keeps a path that has no query string", () => {
     assert.strictEqual(pathOf("/nope"), "/nope");
   });
 
   it.prop(
-    "should always answer the url up to its first question mark",
-    [Schema.String, Schema.String],
-    ([path, query]) => {
-      const bare = path.replaceAll("?", "");
+    "should always answer the url up to its query or its fragment",
+    [Schema.String, Schema.Literals(["?", "#"]), Schema.String],
+    ([path, delimiter, rest]) => {
+      const bare = path.replaceAll(/[?#]/gu, "");
 
-      assert.strictEqual(pathOf(`${bare}?${query}`), bare);
+      assert.strictEqual(pathOf(`${bare}${delimiter}${rest}`), bare);
     }
   );
 });

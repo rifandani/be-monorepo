@@ -1,15 +1,21 @@
 import { FindMyWay } from "effect/http";
 
-export type RouteMatch = (method: string, url: string) => boolean;
+export const ROUTER_CONFIG: Partial<FindMyWay.RouterConfig> = {};
 
-export const matchStaticRoute = (path: FindMyWay.PathInput): RouteMatch => {
-  const router = FindMyWay.make<true>();
-  router.on("POST", path, true);
-  router.on("OPTIONS", path, true);
+export type RouteMatch = (url: string) => boolean;
+
+const METHOD = "GET";
+
+export const matchRoutes = (
+  paths: readonly FindMyWay.PathInput[]
+): RouteMatch => {
+  const router = FindMyWay.make<true>(ROUTER_CONFIG);
+
+  for (const path of paths) {
+    router.on(METHOD, path, true);
+  }
 
   const findRoute = router.find.bind(router);
 
-  return (method, url) =>
-    (method === "POST" || method === "OPTIONS") &&
-    findRoute(method, url) !== undefined;
+  return (url) => findRoute(METHOD, url) !== undefined;
 };
