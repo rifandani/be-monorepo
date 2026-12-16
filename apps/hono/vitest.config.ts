@@ -4,7 +4,7 @@ import { config } from "@dotenvx/dotenvx";
 import { defineConfig } from "vitest/config";
 
 const { parsed } = config({
-  path: fileURLToPath(new URL(".env.dev", import.meta.url)),
+  path: fileURLToPath(new URL("env.example", import.meta.url)),
   processEnv: {},
 });
 

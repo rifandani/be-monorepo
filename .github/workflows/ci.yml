@@ -197,16 +197,6 @@ jobs:
       - name: Install deps
         run: bun ci
 
-      - name: Prepare env file
-        env:
-          HONO_ENV_FILE: ${{ secrets.HONO_ENV_FILE }}
-        run: |
-          if [ -n "$HONO_ENV_FILE" ]; then
-            echo "$HONO_ENV_FILE" > apps/hono/.env.dev
-          else
-            cp apps/hono/.env.example apps/hono/.env.dev
-          fi
-
       - name: Run vitest tests with coverage
         run: bun run test:cov
 
