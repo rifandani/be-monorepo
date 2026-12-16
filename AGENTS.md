@@ -18,6 +18,11 @@ Read [product.md](product.md) before you plan, scope or triage a feature.
 
 ## Checks
 
-When writing tests, call Skill tool with `/javascript-testing-expert`.
+Before you write or change a test, call the Skill tool for its workspace:
+
+- `apps/effect`: `effect`, then read its `references/TESTING.md`.
+- `apps/hono`, `scripts`, `tools/lint`: `javascript-testing-expert`.
+
+For a property test, also read [ADR-0005](docs/adr/0005-property-based-tests.md). It selects the property engine and the test API of each workspace, and it overrides the skills.
 
 A fix for a reproduced bug starts with a failing regression test in the same PR: see [Reproduced bugs become regression tests](docs/adr/0001-unit-tests-are-pure-module-logic-and-api-routes-only.md#reproduced-bugs-become-regression-tests) in [ADR-0001](docs/adr/0001-unit-tests-are-pure-module-logic-and-api-routes-only.md).
