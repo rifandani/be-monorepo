@@ -26,8 +26,16 @@ Nothing runs on rung 6 yet. `dast.yml` is the only deployed check, and it scans 
 
 ## `verify:effect`
 
-`bun verify:effect` starts the real Node entry point of the `effect` app on a free port, checks the Probes and Probe Silence from outside, and stops the app. It needs no env file, no database and no Telemetry Backend. The exit code is not 0 when a check fails.
+`bun verify:effect` starts the real Node entry point of the `effect` app on a free port, checks it from outside, and stops the app. It also runs the real CLI. It needs no env file, no database and no Telemetry Backend. The exit code is not 0 when a check fails.
 
-- **Evidence**: each run replaces `.verify-reports/effect-probes.json`. Copy the file before a fix to compare it with the run after the fix. It has the commit, the checks, and the request, the response, the trace ID and the Wide Events of each case. The values of secret headers are redacted.
-- **Telemetry**: the command receives the OTLP exports of the app itself. If Maple Local runs, the command sends each export on to it, so `maple trace <trace-id>` operates.
-- **Cases**: [`scripts/verify/surfaces.ts`](../scripts/verify/surfaces.ts) has the requests and the expected results as data. The case that is not a Probe must make one Wide Event. It proves that silence is not a lost export.
+| Command | Result |
+| --- | --- |
+| `bun verify:effect` | Checks all the surfaces and the surface map. CI runs this one |
+| `bun verify:effect <surface>` | Checks only that surface: `probes`, `mcp`, `discovery`, `chain` or `cli` |
+| `bun verify:effect --list` | Shows the surfaces and the routes that each one covers |
+
+- **Surfaces**: [`scripts/verify/surfaces.ts`](../scripts/verify/surfaces.ts) has the routes, the requests and the expected results of each surface as data.
+- **New route**: add it to the `routes` of a surface, with a request for it. A run of all the surfaces compares the map with the OpenAPI document of the app. It fails on a route that no surface owns, and on an owned route that no case requests. It cannot see a route that is not in the OpenAPI document, for example one from `HttpRouter.add`.
+- **Evidence**: each run replaces `.verify-reports/effect-<surface>.json`, or `effect-all.json` for all the surfaces. Copy the file before a fix to compare it with the run after the fix. It has the commit, the checks, the CLI output, and the request, the response, the trace ID and the Wide Events of each case. The values of secret headers are redacted, and a long text is cut.
+- **Telemetry**: the command receives the OTLP exports of the app itself. If Maple Local runs, the command sends each export on to it, so `maple trace <trace-id>` operates. The requests that are not Probe calls must each make one Wide Event. This proves that Probe Silence is not a lost export.
+- **Not covered**: the inbound timeout, Admission Control and an `Unhealthy` Health Report. No request from outside can cause them, so the route tests check them.

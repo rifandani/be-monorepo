@@ -55,21 +55,34 @@ describe(readWideEvents, () => {
       jsonLogs(JSON.stringify(wideEvent)),
     ];
 
-    const events = readWideEvents(exports);
+    const read = readWideEvents(exports);
 
-    expect(events).toStrictEqual([wideEvent, wideEvent, wideEvent]);
+    expect(read).toStrictEqual({
+      events: [wideEvent, wideEvent, wideEvent],
+      failures: [],
+    });
   });
 
   it("should skip traces and the protobuf logs, which are not Wide Events", () => {
     const exports = [protobuf("/v1/traces"), protobuf("/v1/logs")];
 
-    expect(readWideEvents(exports)).toStrictEqual([]);
+    expect(readWideEvents(exports)).toStrictEqual({ events: [], failures: [] });
   });
 
-  it("should refuse an export that it cannot read, so that a lost Wide Event is not silence", () => {
-    const exports = [jsonLogs("t is reachable at http://localhost")];
+  it("should keep the other Wide Events and give the cause when it cannot read an export", () => {
+    const exports = [
+      jsonLogs("t is reachable at http://localhost"),
+      jsonLogs(JSON.stringify(wideEvent)),
+      { ...jsonLogs(), body: Buffer.from("<html>") },
+    ];
 
-    expect(() => readWideEvents(exports)).toThrow(/resourceLogs/u);
+    const { events, failures } = readWideEvents(exports);
+
+    expect(events).toStrictEqual([wideEvent]);
+    expect(failures).toStrictEqual([
+      expect.stringContaining("resourceLogs"),
+      expect.stringContaining("JSON"),
+    ]);
   });
 });
 

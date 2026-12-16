@@ -7,7 +7,7 @@ import { stripVTControlCharacters } from "node:util";
 
 import { listenOnFreePort } from "./telemetry-recorder.ts";
 
-const APP_DIR = path.resolve(import.meta.dirname, "../../apps/effect");
+export const APP_DIR = path.resolve(import.meta.dirname, "../../apps/effect");
 const START_LIMIT_MILLIS = 90_000;
 const STOP_LIMIT_MILLIS = 15_000;
 const POLL_MILLIS = 100;
