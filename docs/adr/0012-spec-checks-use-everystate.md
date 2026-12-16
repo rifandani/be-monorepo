@@ -24,12 +24,13 @@ The spec checks `AtMostOneProbe`, `HalfOpenHasProbe`, `CountBelowThreshold`, `No
 
 3 workers, threshold 2, timeout 2 ticks, cooldown 3 ticks (longer than the timeout, as in `BREAKER_POLICY`), time 6 ticks. At these bounds the check finds 24 952 distinct states, at depth 25. The full run, with the three Broken Configs, takes less than 2 s.
 
-The Broken Configs turn off three guards: a cooldown equal to the timeout, a call outside `withOutboundTimeout`, and an admit that is a `Ref.get` then a `Ref.set` in place of one `Ref.modify`. [`docs/spec-checks.md`](../spec-checks.md#broken-configs-of-the-circuit-breaker) gives the failure that each one must show.
+The Broken Configs turn off three guards: a cooldown equal to the timeout, a call outside `withOutboundTimeout`, and an admit that is a `Ref.get` then a `Ref.set` in place of one `Ref.modify`. The API of `breaker.ts` now prevents the first two. Their configs stay, because they show why the guards exist. [`docs/spec-checks.md`](../spec-checks.md#broken-configs-of-the-circuit-breaker) gives the failure that each one must show.
 
 ### What the spec leaves out
 
-- Time in milliseconds. A tick is any amount of time. The rule `cooldownMillis > OUTBOUND_TIMEOUT` stays a test in `breaker.test.ts`.
+- Time in milliseconds. A tick is any amount of time. `makeBreakerPolicy` enforces the rule `cooldownMillis > OUTBOUND_TIMEOUT`.
 - The work in the call, the error types, `Retry-After`, the logs and the readiness check.
+- A call that cannot be interrupted. The spec ends each call at the timeout.
 - The gap between the clock read and `Ref.modify`. An old time can only reject a call that could be the Probe Call. It cannot admit one more call.
 - More than one instance. The breaker state is local to the process.
 
@@ -52,6 +53,6 @@ The property test "the breaker against CircuitBreaker.tla" in `breaker.test.ts` 
 
 ## Consequences
 
-- A change to `admit`, `settle`, `release` or `protect`, to `BREAKER_POLICY` or to `withOutboundTimeout` needs a look at `CircuitBreaker.tla`. A change to the action names of the spec needs the same change in the test.
+- A change to `admit`, `settle`, `release` or `protect`, to `makeBreakerPolicy` or to `withOutboundTimeout` needs a look at `CircuitBreaker.tla`. A change to the action names of the spec needs the same change in the test.
 - Stryker and fallow do not read `.tla` or `.cfg` files.
 - [`docs/spec-checks.md`](../spec-checks.md) tells how to read a counterexample and how to add a Design Spec.

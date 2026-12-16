@@ -2,8 +2,8 @@
 (***************************************************************************)
 (* Design Spec of the Circuit Breaker (ADR-0009, "Circuit breakers for     *)
 (* slow dependencies") in breaker.ts. Each Worker is one fiber that calls  *)
-(* breaker.protect(withOutboundTimeout(...)) again and again. Time is in   *)
-(* ticks: Cooldown and Timeout stand for BREAKER_POLICY.cooldownMillis and *)
+(* breaker.protect(operation, call) again and again. Time is in ticks:     *)
+(* Cooldown and Timeout stand for BreakerPolicy.cooldownMillis and         *)
 (* OUTBOUND_TIMEOUT. See ADR-0012 for the bounds and what the spec leaves  *)
 (* out.                                                                    *)
 (***************************************************************************)
@@ -11,12 +11,12 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS
     Workers,      \* the fibers that call protect at the same time
-    Threshold,    \* BREAKER_POLICY.threshold
-    Cooldown,     \* BREAKER_POLICY.cooldownMillis, in ticks
+    Threshold,    \* BreakerPolicy.threshold
+    Cooldown,     \* BreakerPolicy.cooldownMillis, in ticks
     Timeout,      \* OUTBOUND_TIMEOUT, in ticks
     MaxTime,      \* the bound of the clock
     AtomicAdmit,  \* TRUE: protect reads and writes the Ref in one Ref.modify
-    Bounded       \* TRUE: each call runs inside withOutboundTimeout
+    Bounded       \* TRUE: protect applies withOutboundTimeout to each call
 
 ASSUME
     /\ Threshold \in Nat \ {0}

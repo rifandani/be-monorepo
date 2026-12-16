@@ -10,7 +10,7 @@ A call to a dependency can fail slowly, fail partially or not answer. If each ha
 
 A timeout stops the wait. It does not stop the remote action, and it does not prove that the action did not occur. Thus the result of a timeout is **Outcome Unknown**, not "failed". This also applies to a client that gets a 504 from these apps.
 
-- In `apps/effect`, `withOutboundTimeout(operation)` wraps each outbound call. On timeout it fails with the tagged error `OutcomeUnknown`, which becomes an Infrastructure Fault, 504 ([ADR-0007](./0007-failures-have-three-classes.md)).
+- In `apps/effect`, `withOutboundTimeout(operation)` wraps each outbound call. A Circuit Breaker applies it to each call that it protects. On timeout it fails with the tagged error `OutcomeUnknown`, which becomes an Infrastructure Fault, 504 ([ADR-0007](./0007-failures-have-three-classes.md)).
 - `OutcomeUnknown` is not a Refusal. After a Refusal the action did not occur. After Outcome Unknown it possibly occurred. Do not put the two in one error type.
 - Do not retry a non-idempotent operation after Outcome Unknown without an idempotency key. A retry without a key can charge one order two times. This narrows the "Retry" column of [ADR-0007](./0007-failures-have-three-classes.md).
 - There are two timeout values, each in one place: the **inbound timeout** (the server waits for its handler, then answers 504) and the **outbound timeout** (a handler waits for one call). Do not write a timeout value in a handler. The outbound timeout must be shorter than the inbound timeout, or the server stops the request before the handler can see Outcome Unknown. A test checks this order.
@@ -61,19 +61,36 @@ When a dependency is down or slow, each call waits for the outbound timeout, hol
 | **Open** | Sends no call. Each call fails with `CircuitOpen` | Half-open, when the cooldown ends: the next call is the **Probe Call** |
 | **Half-open** | Sends only the Probe Call. Each other call fails with `CircuitOpen` | Closed when the Probe Call succeeds or is a Refusal. Open again when it is a fault. Open with the cooldown already ended when it is interrupted |
 
+```mermaid
+stateDiagram-v2
+    state "Half-open" as HalfOpen
+    [*] --> Closed
+    Closed --> Closed: success or Refusal (count = 0), fault below the threshold (count + 1)
+    Closed --> Open: fault, and the count gets to the threshold
+    Open --> Open: call before the cooldown ends (CircuitOpen)
+    Open --> HalfOpen: first call after the cooldown (Probe Call)
+    HalfOpen --> HalfOpen: other call (CircuitOpen)
+    HalfOpen --> Closed: Probe Call succeeds or is a Refusal
+    HalfOpen --> Open: Probe Call is a fault (new cooldown) or is interrupted (cooldown already ended)
+```
+
 - **A fault** is each failure that is not a Refusal: `OutcomeUnknown`, a Defect, a 5xx status, or an error with no status. A Refusal shows that the dependency answered, so it resets the count.
 - **An interrupt** is not a result and is not counted.
 - The count is of consecutive faults, not a rate in a time window.
-- While Open or Half-open, the breaker ignores a **Late Result**. The breaker does not record when a call started, so a Late Result after the breaker closed again would change the new count. The cooldown rule below prevents this, but only for a call in `withOutboundTimeout`.
+- While Open or Half-open, the breaker ignores a **Late Result**. The breaker does not record when a call started, so a Late Result after the breaker closed again would change the new count. The cooldown rule below prevents this, but only for a call that ends at the outbound timeout.
 - The state is local to the process.
-- Put the breaker outside `withOutboundTimeout`, so that a timeout is a fault. Put the retry outside the breaker. A retry of `CircuitOpen` before `retryAfterSeconds` is a review finding.
+- **The API enforces the nesting rule.** `protect(operation, call)` applies `withOutboundTimeout(operation)` inside the breaker, so a timeout is a fault and a caller cannot forget it. Do not add a second outbound timeout to the call.
+- The timeout interrupts the call and waits for the interrupt to end. A call that cannot be interrupted (`Effect.uninterruptible`, or a slow finalizer) continues after the timeout, and its Late Result can get into a new Closed period. The API cannot prevent this. Such a call in `protect` is a review finding.
+- Put the retry outside the breaker. A retry of `CircuitOpen` before `retryAfterSeconds` is a review finding.
 
 ### The policy
 
-`BREAKER_POLICY` in `apps/effect/src/server/breaker.ts` is the one place for the policy. A test checks the two rules:
+`BREAKER_POLICY` in `apps/effect/src/server/breaker.ts` is the default policy. `BreakerPolicy` is a branded type ([ADR-0010](./0010-refined-values-carry-a-brand.md)), and only `makeBreakerPolicy` makes one. It throws when a value breaks one of the two rules, so an unsafe policy fails before the first call:
 
 - **Threshold** (default 5): more than 1, so that one fault does not open the breaker.
 - **Cooldown** (default 30 s): longer than `OUTBOUND_TIMEOUT`, so that no call of the last Closed period can still wait when the Probe Call starts.
+
+The two fields also carry a brand. Without it, `{ ...BREAKER_POLICY, threshold: 1 }` keeps the brand of the policy and compiles. The transition functions (`admit`, `settle`) are pure and take plain `PolicyValues`, because the Conformance Check uses small tick values.
 
 `CircuitOpen` gives `503` with `Retry-After` set to the seconds until the cooldown ends (at least 1): an Infrastructure Fault.
 
