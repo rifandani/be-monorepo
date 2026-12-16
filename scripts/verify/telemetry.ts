@@ -6,6 +6,17 @@ export interface TelemetryExport {
   readonly body: Buffer;
 }
 
+export const MAPLE_LOCAL = "http://127.0.0.1:4318";
+
+const MAPLE_URLS: ReadonlyMap<string, string> = new Map([
+  ["/v1/logs", `${MAPLE_LOCAL}/v1/logs`],
+  ["/v1/metrics", `${MAPLE_LOCAL}/v1/metrics`],
+  ["/v1/traces", `${MAPLE_LOCAL}/v1/traces`],
+]);
+
+export const mapleUrlOf = (path: string): string | undefined =>
+  MAPLE_URLS.get(path);
+
 const decodeLogs = Schema.decodeUnknownResult(
   Schema.fromJsonString(
     Schema.Struct({
