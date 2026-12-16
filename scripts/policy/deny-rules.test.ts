@@ -18,15 +18,21 @@ const REAL_SECRET_FILES = [
   { file: ".credentials.bak", rule: "**/.credentials*" },
   { file: ".aws/credentials", rule: "**/*credentials" },
   { file: ".git-credentials", rule: "**/*credentials" },
-  { file: "credentials.json", rule: "**/*credentials.json" },
+  { file: "credentials.json", rule: "**/*credential*.json*" },
   {
     file: "gcloud/application_default_credentials.json",
-    rule: "**/*credentials.json",
+    rule: "**/*credential*.json*",
   },
+  { file: "credential.json", rule: "**/*credential*.json*" },
+  { file: "credentials-prod.json", rule: "**/*credential*.json*" },
+  { file: "credentials.json.bak", rule: "**/*credential*.json*" },
   { file: "config/credentials.yml", rule: "**/*credentials.yml" },
   { file: "config/credentials.yaml", rule: "**/*credentials.yaml" },
   { file: ".cargo/credentials.toml", rule: "**/*credentials.toml" },
   { file: "downloads/credentials.csv", rule: "**/*credentials.csv" },
+  { file: "credentials.ini", rule: "**/*credentials.ini" },
+  { file: "credentials.db", rule: "**/*credentials.db" },
+  { file: "credentials.txt", rule: "**/*credentials.txt" },
 ] as const;
 
 const readRules = deniedReads();
