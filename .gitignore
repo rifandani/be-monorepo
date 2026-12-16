@@ -26,7 +26,6 @@ stryker-setup-*.js
 **/.env
 **/.env.*
 **/.cache.json
-!**/.env.example
 .repos
 node_modules
 build
