@@ -1,19 +1,9 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { Option, Schema } from "effect";
-
 import { editedFiles } from "./edited-files.ts";
-import type { HookAnswer } from "./hook-answer.ts";
-
-const CursorEvent = Schema.Struct({
-  hook_event_name: Schema.Literal("postToolUse"),
-});
-
-const decodeCursorEvent = Schema.decodeUnknownOption(
-  Schema.fromJsonString(CursorEvent),
-  { errors: "all" }
-);
+import { isCursorToolEvent, SILENT } from "./hook-event.ts";
+import type { HookAnswer } from "./hook-event.ts";
 
 const OUTPUT_LIMIT = 8000;
 
@@ -21,8 +11,6 @@ interface LintResult {
   readonly ok: boolean;
   readonly output: string;
 }
-
-const SILENT: HookAnswer = { exitCode: 0, stderr: "", stdout: "" };
 
 export const answerEdit = (
   raw: string,
@@ -46,7 +34,7 @@ export const answerEdit = (
 
   const report = `${output.trim().slice(0, OUTPUT_LIMIT)}\n`;
 
-  return Option.isSome(decodeCursorEvent(raw))
+  return isCursorToolEvent(raw)
     ? { ...SILENT, stdout: JSON.stringify({ additional_context: report }) }
     : { ...SILENT, exitCode: 2, stderr: report };
 };
