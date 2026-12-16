@@ -41,10 +41,21 @@ const liveRun: Run = {
   commands: [],
   commit: { dirty: false, sha: "5c1370caff457cf4b6a5d5ed54403a0f89996850" },
   exchanges: [liveExchange],
+  hasWideEvents: true,
   isExportedToMaple: false,
   otherWideEvents: [],
+  skipped: [],
   startedAt: "2026-12-16T07:00:00.000Z",
   surface: "probes",
+  target: null,
+};
+
+const targetRun: Run = {
+  ...liveRun,
+  exchanges: [{ ...liveExchange, hasSpan: null, wideEvents: null }],
+  hasWideEvents: false,
+  skipped: [{ name: "cli: health ready", reason: "it needs the process" }],
+  target: "https://effect.example",
 };
 
 const readyCommand: CommandCase = {
@@ -117,6 +128,19 @@ describe(judgeCase, () => {
         name: "GET /health/live: exported span",
         passed: false,
       },
+    ]);
+  });
+
+  it("should not judge the telemetry that a target does not give", () => {
+    const checks = judgeCase(liveCase, {
+      ...liveExchange,
+      hasSpan: null,
+      wideEvents: null,
+    });
+
+    expect(checks.map(({ name, passed }) => ({ name, passed }))).toStrictEqual([
+      { name: "GET /health/live: status", passed: true },
+      { name: "GET /health/live: body", passed: true },
     ]);
   });
 
@@ -311,6 +335,13 @@ describe(toEvidence, () => {
     expect(toEvidence(liveRun)).toStrictEqual({ ...liveRun, result: "pass" });
   });
 
+  it("should name the target, the skipped checks and the absence of Wide Events", () => {
+    expect(toEvidence(targetRun)).toStrictEqual({
+      ...targetRun,
+      result: "pass",
+    });
+  });
+
   it("should fail when one check fails", () => {
     const run = {
       ...liveRun,
@@ -489,6 +520,15 @@ describe(report, () => {
     expect(lines.slice(-2)).toStrictEqual([
       "  line 499",
       "probes: fail, 0 checks, 0 failed",
+    ]);
+  });
+
+  it("should give the target, the skipped checks and the absence of Wide Events", () => {
+    expect(report(toEvidence(targetRun))).toStrictEqual([
+      "ok    GET /health/live: status",
+      "skip  cli: health ready: it needs the process",
+      "target: https://effect.example, no Wide Events",
+      "probes: pass, 1 checks, 0 failed",
     ]);
   });
 

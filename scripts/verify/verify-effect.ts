@@ -10,7 +10,8 @@ import { runCommand } from "./command-run.ts";
 import { sendRequest } from "./send-request.ts";
 import { listSurfaces, mapChecks, selectSurfaces } from "./surface-map.ts";
 import { OPENAPI_PATH, SURFACES } from "./surfaces.ts";
-import type { Surface } from "./surfaces.ts";
+import type { RequestCase, Surface } from "./surfaces.ts";
+import { isReadOnly, skippedForTarget } from "./target-plan.ts";
 import { startTelemetryRecorder } from "./telemetry-recorder.ts";
 import { hasSpan, readWideEvents } from "./telemetry.ts";
 import {
@@ -25,6 +26,8 @@ import type { Check, Exchange, Run } from "./verify-core.ts";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const REPORT_DIR = path.join(REPO_ROOT, ".verify-reports");
 const PARENT_POLL_MILLIS = 250;
+const TARGET_LIMIT_MILLIS = 10_000;
+const ANSWERED = "an answer";
 
 const selection = selectSurfaces(process.argv.slice(2), SURFACES);
 
@@ -76,32 +79,101 @@ const waitForStart = async (app: Awaited<ReturnType<typeof startApp>>) => {
 const inSurface = (surface: Surface, checks: readonly Check[]) =>
   checks.map((check) => ({ ...check, name: `${surface.name}: ${check.name}` }));
 
+const askTarget = async (target: string) => {
+  try {
+    const response = await fetch(`${target}/health/live`, {
+      redirect: "manual",
+      signal: AbortSignal.any([
+        interruption.signal,
+        AbortSignal.timeout(TARGET_LIMIT_MILLIS),
+      ]),
+    });
+
+    await response.body?.cancel();
+
+    return ANSWERED;
+  } catch (error) {
+    return `no answer from ${target}: ${String(error)}`;
+  }
+};
+
 const sendAll = async (
   surfaces: readonly Surface[],
   url: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  isSent: (verifyCase: RequestCase) => boolean
 ) =>
   Array.fromAsync(surfaces, async (surface) =>
     Promise.all(
-      (surface.requests?.(url) ?? []).map(async (verifyCase) => ({
-        answer: await sendRequest(url, verifyCase, signal),
-        surface,
-        verifyCase,
-      }))
+      (surface.requests?.(url) ?? [])
+        .filter(isSent)
+        .map(async (verifyCase) => ({
+          answer: await sendRequest(url, verifyCase, signal),
+          surface,
+          verifyCase,
+        }))
     )
   );
 
 type RequestRun = Pick<
   Run,
-  "appLog" | "checks" | "exchanges" | "isExportedToMaple" | "otherWideEvents"
+  | "appLog"
+  | "checks"
+  | "exchanges"
+  | "hasWideEvents"
+  | "isExportedToMaple"
+  | "otherWideEvents"
+  | "skipped"
 >;
 
 const NO_REQUESTS: RequestRun = {
   appLog: [],
   checks: [],
   exchanges: [],
+  hasWideEvents: false,
   isExportedToMaple: false,
   otherWideEvents: [],
+  skipped: [],
+};
+
+const verifyTarget = async (
+  surfaces: readonly Surface[],
+  target: string
+): Promise<RequestRun> => {
+  const answer = await askTarget(target);
+
+  const sent = await sendAll(
+    answer === ANSWERED ? surfaces : [],
+    target,
+    interruption.signal,
+    isReadOnly
+  );
+
+  const judged = sent
+    .flat()
+    .map(({ answer: sentAnswer, surface, verifyCase }) => {
+      const exchange: Exchange = {
+        surface: surface.name,
+        ...sentAnswer,
+        hasSpan: null,
+        wideEvents: null,
+      };
+
+      return {
+        checks: inSurface(surface, judgeCase(verifyCase, exchange)),
+        exchange,
+      };
+    });
+
+  return {
+    ...NO_REQUESTS,
+    checks: [
+      compare("target", ANSWERED, answer),
+      ...judged.flatMap((result) => result.checks),
+    ],
+    exchanges: judged.map((result) => result.exchange),
+    skipped: skippedForTarget(surfaces, target),
+  };
 };
 
 const verifyRequests = async (
@@ -116,7 +188,8 @@ const verifyRequests = async (
   const sent = await sendAll(
     start === "ready" ? surfaces : [],
     app.url,
-    signal
+    signal,
+    () => true
   );
 
   const answers = sent.flat();
@@ -162,9 +235,24 @@ const verifyRequests = async (
     appLog: app.log,
     checks,
     exchanges: judged.map((result) => result.exchange),
+    hasWideEvents: true,
     isExportedToMaple: recorder.isExportedToMaple,
     otherWideEvents,
+    skipped: [],
   };
+};
+
+const runRequests = async (
+  surfaces: readonly Surface[],
+  target: string | undefined
+) => {
+  if (target !== undefined) {
+    return verifyTarget(surfaces, target);
+  }
+
+  return surfaces.some((surface) => surface.requests !== undefined)
+    ? verifyRequests(surfaces)
+    : NO_REQUESTS;
 };
 
 const verifyCommands = async (surfaces: readonly Surface[]) =>
@@ -185,15 +273,27 @@ const verifyCommands = async (surfaces: readonly Surface[]) =>
     )
   );
 
-const checkMap = (exchanges: readonly Exchange[]) => {
+const openApiOf = (exchanges: readonly Exchange[]): Schema.Json => {
   const openApi = exchanges.find(
     ({ request }) => request.method === "GET" && request.path === OPENAPI_PATH
   );
 
-  return mapChecks(SURFACES, openApi?.response?.body ?? null);
+  return openApi?.response?.body ?? null;
 };
 
-const verify = async (name: string, surfaces: readonly Surface[]) => {
+const checkMap = (
+  surfaces: readonly Surface[],
+  exchanges: readonly Exchange[]
+) =>
+  surfaces.length === SURFACES.length && exchanges.length > 0
+    ? mapChecks(SURFACES, openApiOf(exchanges))
+    : [];
+
+const verify = async (
+  name: string,
+  surfaces: readonly Surface[],
+  target: string | undefined
+) => {
   const startedAt = new Date().toISOString();
 
   const commit = {
@@ -201,33 +301,34 @@ const verify = async (name: string, surfaces: readonly Surface[]) => {
     sha: git("rev-parse", "HEAD"),
   };
 
-  const requests = surfaces.some((surface) => surface.requests !== undefined)
-    ? await verifyRequests(surfaces)
-    : NO_REQUESTS;
-
-  const commands = await verifyCommands(surfaces);
+  const requests = await runRequests(surfaces, target);
+  const commands = await verifyCommands(target === undefined ? surfaces : []);
 
   return toEvidence({
     ...requests,
     checks: [
       ...requests.checks,
       ...commands.flatMap((command) => command.checks),
-      ...(surfaces.length === SURFACES.length
-        ? checkMap(requests.exchanges)
-        : []),
+      ...checkMap(surfaces, requests.exchanges),
     ],
     commands: commands.map((command) => command.run),
     commit,
     startedAt,
     surface: name,
+    target: target ?? null,
   });
 };
 
-const evidencePath = path.join(REPORT_DIR, `effect-${selection.name}.json`);
+const { name: surfaceName, surfaces: selected, target: targetUrl } = selection;
+
+const evidencePath = path.join(
+  REPORT_DIR,
+  `effect-${surfaceName}${targetUrl === undefined ? "" : "-target"}.json`
+);
 
 rmSync(evidencePath, { force: true });
 
-const evidence = await verify(selection.name, selection.surfaces);
+const evidence = await verify(surfaceName, selected, targetUrl);
 
 mkdirSync(REPORT_DIR, { recursive: true });
 

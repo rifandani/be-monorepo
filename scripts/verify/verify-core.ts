@@ -28,8 +28,13 @@ export interface Exchange {
     readonly headers: Headers;
     readonly body: Schema.Json;
   };
-  readonly wideEvents: readonly Schema.JsonObject[];
-  readonly hasSpan: boolean;
+  readonly wideEvents: readonly Schema.JsonObject[] | null;
+  readonly hasSpan: boolean | null;
+}
+
+export interface SkippedCheck {
+  readonly name: string;
+  readonly reason: string;
 }
 
 export interface CommandRun {
@@ -43,9 +48,12 @@ export interface CommandRun {
 export interface Run {
   readonly commit: { readonly sha: string; readonly dirty: boolean };
   readonly surface: string;
+  readonly target: string | null;
   readonly startedAt: string;
+  readonly hasWideEvents: boolean;
   readonly isExportedToMaple: boolean;
   readonly checks: readonly Check[];
+  readonly skipped: readonly SkippedCheck[];
   readonly exchanges: readonly Exchange[];
   readonly commands: readonly CommandRun[];
   readonly otherWideEvents: readonly Schema.JsonObject[];
@@ -93,12 +101,18 @@ const compareHeader = (
 const textOf = (body: Schema.Json) =>
   Predicate.isString(body) ? body : JSON.stringify(body);
 
+export const labelOf = ({ name, request }: RequestCase): string => {
+  const route = `${request.method} ${request.path}`;
+
+  return name === undefined ? route : `${route} (${name})`;
+};
+
 export const judgeCase = (
-  { expected, name, request }: RequestCase,
+  verifyCase: RequestCase,
   { hasSpan, response, wideEvents }: Exchange
 ): readonly Check[] => {
-  const route = `${request.method} ${request.path}`;
-  const label = name === undefined ? route : `${route} (${name})`;
+  const { expected } = verifyCase;
+  const label = labelOf(verifyCase);
   const { body, bodyIncludes } = expected;
 
   return [
@@ -138,8 +152,18 @@ export const judgeCase = (
                 )
           ),
         ]),
-    compare(`${label}: Wide Events`, expected.wideEvents, wideEvents.length),
-    compare(`${label}: exported span`, expected.hasSpan, hasSpan),
+    ...(wideEvents === null
+      ? []
+      : [
+          compare(
+            `${label}: Wide Events`,
+            expected.wideEvents,
+            wideEvents.length
+          ),
+        ]),
+    ...(hasSpan === null
+      ? []
+      : [compare(`${label}: exported span`, expected.hasSpan, hasSpan)]),
   ];
 };
 
@@ -261,7 +285,7 @@ export const toEvidence = (run: Run): Evidence => {
           body: redact.longText(exchange.request.body),
         }),
       },
-      wideEvents: exchange.wideEvents.map(redact.object),
+      wideEvents: exchange.wideEvents?.map(redact.object) ?? null,
       ...(response !== undefined && {
         response: {
           ...response,
@@ -286,12 +310,19 @@ const describeCheck = ({ name, passed, expected, actual }: Check) =>
 export const report = ({
   appLog,
   checks,
+  hasWideEvents,
   result,
+  skipped,
   surface,
+  target,
 }: Evidence): readonly string[] => [
   ...checks.map(describeCheck),
+  ...skipped.map(({ name, reason }) => `skip  ${name}: ${reason}`),
   ...(result === "fail" && appLog.length > 0
     ? ["app log:", ...appLog.slice(-LOG_LINES).map((line) => `  ${line}`)]
     : []),
+  ...(target === null
+    ? []
+    : [`target: ${target}${hasWideEvents ? "" : ", no Wide Events"}`]),
   `${surface}: ${result}, ${String(checks.length)} checks, ${String(checks.filter((check) => !check.passed).length)} failed`,
 ];
