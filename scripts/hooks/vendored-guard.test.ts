@@ -84,6 +84,21 @@ describe(answerVendoredEdit, () => {
     });
   });
 
+  it("should deny a Cursor call that names the file in `path`", () => {
+    const raw = JSON.stringify({
+      cwd: "",
+      hook_event_name: "preToolUse",
+      tool_input: { path: path.join(root, "repos/effect/src/a.ts") },
+      tool_name: "Delete",
+    });
+
+    const result = answerVendoredEdit(raw, undefined);
+
+    expect(JSON.parse(result.stdout || "{}")).toMatchObject({
+      permission: "deny",
+    });
+  });
+
   it("should refuse a full Codex patch and name only its vendored files", () => {
     const result = answerVendoredEdit(
       codexEdit(

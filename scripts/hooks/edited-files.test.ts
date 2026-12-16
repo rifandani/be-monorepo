@@ -42,19 +42,22 @@ describe(editedFiles, () => {
     expect(result).toStrictEqual(["/repo/a.ipynb"]);
   });
 
-  it("should read the file of a Cursor Write call", () => {
-    const result = editedFiles(
-      JSON.stringify({
-        cwd: "",
-        hook_event_name: "postToolUse",
-        tool_input: { content: "x", file_path: "/repo/src/a.ts" },
-        tool_name: "Write",
-        workspace_roots: ["/repo"],
-      })
-    );
+  it.each(["file_path", "path"])(
+    "should read the file of a Cursor Write call that names it in %s",
+    (field) => {
+      const result = editedFiles(
+        JSON.stringify({
+          cwd: "",
+          hook_event_name: "postToolUse",
+          tool_input: { content: "x", [field]: "/repo/src/a.ts" },
+          tool_name: "Write",
+          workspace_roots: ["/repo"],
+        })
+      );
 
-    expect(result).toStrictEqual(["/repo/src/a.ts"]);
-  });
+      expect(result).toStrictEqual(["/repo/src/a.ts"]);
+    }
+  );
 
   it("should read each file that a Codex patch adds, updates, moves or deletes", () => {
     const result = editedFiles(
