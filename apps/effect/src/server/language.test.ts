@@ -120,6 +120,13 @@ describe("accept-language parsing", () => {
     ]);
   });
 
+  it("reads the weight whatever the case of its name", () => {
+    assert.deepStrictEqual(
+      parseAcceptLanguage("en;Q=0.4, id;Q=0.9, fr;q=0.8"),
+      ["id", "fr", "en"]
+    );
+  });
+
   it.prop(
     "should always keep every tag the client accepts",
     [
@@ -199,6 +206,16 @@ describe("detection precedence", () => {
       );
     }
   );
+
+  it("detects nothing when the name of the zero weight is in uppercase", () => {
+    assert.isUndefined(
+      detectLanguage({
+        cookie: undefined,
+        header: "fr, id;Q=0",
+        query: undefined,
+      })
+    );
+  });
 
   it("refuses the regions of a refused language too", () => {
     assert.isUndefined(

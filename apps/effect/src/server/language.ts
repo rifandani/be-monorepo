@@ -58,7 +58,7 @@ export const parseAcceptLanguage = (header: string): readonly string[] => {
 
     const quality = parameters
       .map((parameter) => parameter.trim())
-      .find((parameter) => parameter.startsWith("q="))
+      .find((parameter) => /^q=/iu.test(parameter))
       ?.slice(2);
 
     const parsed = quality === undefined ? 1 : Number(quality);
