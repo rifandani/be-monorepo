@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, Layer } from "effect";
+import { Duration, Effect, Layer } from "effect";
 import { McpProtocol } from "effect/ai";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
@@ -10,13 +10,9 @@ import { LIVE_PATH } from "#features/health/api.ts";
 import { MCP_MAX_BODY } from "#server/mcp-body-limit.ts";
 import { NOT_FOUND_MESSAGE } from "#server/not-found.ts";
 
-const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
+import { ALLOWED_ORIGIN, testConfig } from "./test-app.ts";
 
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({ APP_URL: `${ALLOWED_ORIGIN}/` })
-);
-
-const served = HttpRouter.serve(app.pipe(Layer.provide(configProvider)), {
+const served = HttpRouter.serve(app.pipe(Layer.provide(testConfig())), {
   disableListenLog: true,
   disableLogger: true,
 }).pipe(Layer.provideMerge(NodeHttpServer.layerTest));

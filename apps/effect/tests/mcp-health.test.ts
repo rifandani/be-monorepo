@@ -1,15 +1,15 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { McpProtocol } from "effect/ai";
-import { HttpRouter, HttpServer } from "effect/http";
 import { OpenApi } from "effect/http-api";
 
-import { app, appWith } from "#app/http.ts";
+import { appWith } from "#app/http.ts";
 import { MCP_PATH } from "#app/paths.ts";
 import { HealthApiGroup, PROBES } from "#features/health/api.ts";
 import { Health } from "#features/health/service.ts";
 
-const ORIGIN = "https://effect.be-monorepo.localhost";
+import { ALLOWED_ORIGIN, testApp } from "./test-app.ts";
+
 const PROTOCOL_VERSION = McpProtocol.v2026_07_28.protocolVersion;
 
 const TOOL_NAMES = {
@@ -33,20 +33,7 @@ interface CallResult {
   readonly content: readonly { readonly text: string }[];
 }
 
-const localApp = (layer: typeof app) =>
-  HttpRouter.toWebHandler(
-    layer.pipe(
-      Layer.provide([
-        HttpServer.layerServices,
-        ConfigProvider.layer(
-          ConfigProvider.fromEnvRecord({ APP_URL: `${ORIGIN}/` })
-        ),
-      ])
-    ),
-    { disableLogger: true }
-  );
-
-type Handle = ReturnType<typeof localApp>["handler"];
+type Handle = ReturnType<typeof testApp>["handler"];
 
 type JsonRpcParam = Readonly<Record<string, unknown>>;
 
@@ -73,7 +60,7 @@ const post = async (
   }
 
   return handle(
-    new Request(`${ORIGIN}${MCP_PATH}`, {
+    new Request(`${ALLOWED_ORIGIN}${MCP_PATH}`, {
       method: "POST",
       headers,
       body: JSON.stringify(message),
@@ -124,7 +111,7 @@ const connect = (handle: Handle) => {
     params: JsonRpcParam & { readonly name?: string }
   ): Promise<A> => {
     id += 1;
-    const result = await modernPost(handle, ORIGIN, id, method, params);
+    const result = await modernPost(handle, ALLOWED_ORIGIN, id, method, params);
 
     assert.strictEqual(result.status, 200);
 
@@ -145,9 +132,9 @@ const connect = (handle: Handle) => {
   };
 };
 
-const defaultApp = localApp(app);
+const defaultApp = testApp();
 
-const failingApp = localApp(
+const failingApp = testApp(
   appWith(
     {},
     Layer.succeed(
@@ -167,7 +154,7 @@ describe("health probes over MCP", () => {
   it("should discover the read-only surface without a session", async () => {
     const response = await modernPost(
       defaultApp.handler,
-      ORIGIN,
+      ALLOWED_ORIGIN,
       1,
       "server/discover",
       {}
@@ -181,14 +168,14 @@ describe("health probes over MCP", () => {
   });
 
   it("should return 400 when the MCP request body was already consumed", async () => {
-    const request = new Request(`${ORIGIN}${MCP_PATH}`, {
+    const request = new Request(`${ALLOWED_ORIGIN}${MCP_PATH}`, {
       body: "{}",
       headers: {
         accept: "application/json, text/event-stream",
         "content-type": "application/json",
         "mcp-method": "server/discover",
         "mcp-protocol-version": PROTOCOL_VERSION,
-        origin: ORIGIN,
+        origin: ALLOWED_ORIGIN,
       },
       method: "POST",
     });
@@ -213,13 +200,13 @@ describe("health probes over MCP", () => {
 
   it("should allow MCP request headers in the browser preflight", async () => {
     const response = await defaultApp.handler(
-      new Request(`${ORIGIN}${MCP_PATH}`, {
+      new Request(`${ALLOWED_ORIGIN}${MCP_PATH}`, {
         method: "OPTIONS",
         headers: {
           "access-control-request-headers":
             "content-type, mcp-method, mcp-name, mcp-protocol-version",
           "access-control-request-method": "POST",
-          origin: ORIGIN,
+          origin: ALLOWED_ORIGIN,
         },
       })
     );
@@ -228,7 +215,7 @@ describe("health probes over MCP", () => {
 
     assert.strictEqual(
       response.headers.get("access-control-allow-origin"),
-      ORIGIN
+      ALLOWED_ORIGIN
     );
     assert.match(allowed, /mcp-method/iu);
     assert.match(allowed, /mcp-name/iu);
@@ -242,18 +229,18 @@ describe("health probes over MCP", () => {
 
   it("should preserve CORS for the original HTTP probes", async () => {
     const response = await defaultApp.handler(
-      new Request(`${ORIGIN}${PROBES.live.path}`, {
+      new Request(`${ALLOWED_ORIGIN}${PROBES.live.path}`, {
         method: "OPTIONS",
         headers: {
           "access-control-request-method": "GET",
-          origin: ORIGIN,
+          origin: ALLOWED_ORIGIN,
         },
       })
     );
 
     assert.strictEqual(
       response.headers.get("access-control-allow-origin"),
-      ORIGIN
+      ALLOWED_ORIGIN
     );
     assert.deepStrictEqual(
       response.headers.get("access-control-allow-methods")?.split(/,\s*/u),
@@ -267,9 +254,9 @@ describe("health probes over MCP", () => {
 
   it("should not expose a session termination method", async () => {
     const response = await defaultApp.handler(
-      new Request(`${ORIGIN}${MCP_PATH}`, {
+      new Request(`${ALLOWED_ORIGIN}${MCP_PATH}`, {
         method: "DELETE",
-        headers: { origin: ORIGIN },
+        headers: { origin: ALLOWED_ORIGIN },
       })
     );
 
@@ -317,7 +304,7 @@ describe("health probes over MCP", () => {
       const call = connect(defaultApp.handler);
 
       const response = await defaultApp.handler(
-        new Request(`${ORIGIN}${probe.path}`)
+        new Request(`${ALLOWED_ORIGIN}${probe.path}`)
       );
 
       const tool = TOOL_NAMES[name];
@@ -337,7 +324,7 @@ describe("health probes over MCP", () => {
     const call = connect(failingApp.handler);
 
     const response = await failingApp.handler(
-      new Request(`${ORIGIN}${PROBES.ready.path}`)
+      new Request(`${ALLOWED_ORIGIN}${PROBES.ready.path}`)
     );
 
     const result = await call<CallResult>("tools/call", {

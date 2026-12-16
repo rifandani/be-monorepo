@@ -6,7 +6,12 @@ import { loggerLayer } from "evlog/effect";
 
 import { observability, wideEventExport } from "#server/observability.ts";
 import { ROUTER_CONFIG } from "#server/route-match.ts";
-import { APP_TITLE, APP_URL, readAll } from "#shared/config.ts";
+import {
+  APP_TITLE,
+  APP_URL,
+  readAll,
+  STARTUP_SETTINGS,
+} from "#shared/config.ts";
 
 import { app } from "./http.ts";
 import { tracerDisabledForProbes } from "./probes.ts";
@@ -16,6 +21,8 @@ const banner = Effect.gen(function* banner() {
 
   yield* Effect.log(`${title} is reachable at ${url.toString()}`);
 });
+
+const settingsCheck = Layer.effectDiscard(readAll(STARTUP_SETTINGS));
 
 export const main = <A, E, R>(platform: LayerType.Layer<A, E, R>) =>
   Layer.provide(
@@ -34,4 +41,4 @@ export const main = <A, E, R>(platform: LayerType.Layer<A, E, R>) =>
     ).pipe(
       Layer.provide([OtlpSerialization.layerProtobuf, FetchHttpClient.layer])
     )
-  );
+  ).pipe(Layer.provide(settingsCheck));

@@ -1,14 +1,16 @@
 import { inspect } from "node:util";
 
 import { assert, describe, it } from "@effect/vitest";
-import { Cause, ConfigProvider, Effect, Exit, Redacted } from "effect";
+import { Cause, Config, ConfigProvider, Effect, Exit, Redacted } from "effect";
 
+import * as settings from "./config.ts";
 import {
   MAX_IN_FLIGHT_PROBES,
   MAX_IN_FLIGHT_REQUESTS,
   OTEL_EXPORTER_OTLP_ENDPOINT,
   OTEL_EXPORTER_OTLP_HEADERS,
   readAll,
+  STARTUP_SETTINGS,
 } from "./config.ts";
 import { toHeaderRecord } from "./otlp-headers.ts";
 
@@ -83,6 +85,19 @@ describe(readAll, () => {
       });
     })
   );
+});
+
+describe("the startup settings", () => {
+  it("should include each setting that the config module exports", () => {
+    const exported = Object.entries(settings).filter(([, value]) =>
+      Config.isConfig(value)
+    );
+
+    assert.deepStrictEqual(
+      { ...STARTUP_SETTINGS },
+      Object.fromEntries(exported)
+    );
+  });
 });
 
 describe("the OTLP headers config", () => {

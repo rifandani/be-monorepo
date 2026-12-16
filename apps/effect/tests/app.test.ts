@@ -1,22 +1,13 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { Effect, Schema } from "effect";
 
-import { app } from "#app/http.ts";
 import { LIVE_PATH, PREFIX, PROBES } from "#features/health/api.ts";
 import { NOT_FOUND_MESSAGE } from "#server/not-found.ts";
 import { SECURE_HEADERS } from "#server/secure-headers.ts";
 
-const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
+import { ALLOWED_ORIGIN, testApp } from "./test-app.ts";
 
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({ APP_URL: `${ALLOWED_ORIGIN}/` })
-);
-
-const { dispose, handler } = HttpRouter.toWebHandler(
-  app.pipe(Layer.provide([HttpServer.layerServices, configProvider])),
-  { disableLogger: true }
-);
+const { dispose, handler } = testApp();
 
 const encodeSegment = (segment: string) =>
   `s-${encodeURIComponent(segment.toWellFormed())}`;
