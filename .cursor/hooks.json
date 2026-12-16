@@ -7,9 +7,10 @@
         "failClosed": true
       }
     ],
-    "afterFileEdit": [
+    "postToolUse": [
       {
-        "command": "bash -c 'bun lint:fix 2>&1 | tail -50 >&2; exit ${PIPESTATUS[0]}'"
+        "matcher": "Write",
+        "command": "node scripts/hooks/lint-edited-files.ts"
       }
     ]
   }

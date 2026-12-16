@@ -36,6 +36,7 @@ export default defineConfig({
         "apps/hono/src/app/node.ts",
         "apps/hono/src/server/instrumentation.ts",
         "scripts/hooks/block-git-hook-bypass.ts",
+        "scripts/hooks/lint-edited-files.ts",
         "apps/effect/src/app/main.ts",
         "apps/effect/src/app/bun.ts",
         "apps/effect/src/app/node.ts",
