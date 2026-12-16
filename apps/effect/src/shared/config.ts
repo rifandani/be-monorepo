@@ -54,3 +54,14 @@ export const readAll = <
   Effect.validate(Object.values(configs), (config) => config, {
     discard: true,
   }).pipe(Effect.catch(failWithEvery), Effect.andThen(Config.all(configs)));
+
+export const STARTUP_SETTINGS = {
+  APP_TITLE,
+  APP_URL,
+  MAX_IN_FLIGHT_PROBES,
+  MAX_IN_FLIGHT_REQUESTS,
+  NODE_ENV,
+  OTEL_EXPORTER_OTLP_ENDPOINT,
+  OTEL_EXPORTER_OTLP_HEADERS,
+  PORT,
+};
