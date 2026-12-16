@@ -1,11 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import type { VerifyCase } from "./surfaces.ts";
-import { judgeCase, toEvidence, report } from "./verify-core.ts";
-import type { Exchange, Run } from "./verify-core.ts";
+import type { CommandCase, RequestCase } from "./surfaces.ts";
+import { judgeCase, judgeCommand, report, toEvidence } from "./verify-core.ts";
+import type { CommandRun, Exchange, Run } from "./verify-core.ts";
 
-const liveCase: VerifyCase = {
+const liveCase: RequestCase = {
   expected: {
     body: { checks: [], status: "ok" },
     hasSpan: false,
@@ -23,6 +23,7 @@ const liveExchange: Exchange = {
     headers: { "content-type": "application/json" },
     status: 200,
   },
+  surface: "probes",
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
   wideEvents: [],
 };
@@ -37,12 +38,26 @@ const passedCheck = {
 const liveRun: Run = {
   appLog: [],
   checks: [passedCheck],
+  commands: [],
   commit: { dirty: false, sha: "5c1370caff457cf4b6a5d5ed54403a0f89996850" },
   exchanges: [liveExchange],
   isExportedToMaple: false,
   otherWideEvents: [],
   startedAt: "2026-12-16T07:00:00.000Z",
   surface: "probes",
+};
+
+const readyCommand: CommandCase = {
+  args: ["health", "ready"],
+  expected: { exitCode: 0, stdout: '{"status":"ok","checks":[]}\n' },
+};
+
+const readyRun: CommandRun = {
+  args: ["health", "ready"],
+  exitCode: 0,
+  stderr: "",
+  stdout: '{"status":"ok","checks":[]}\n',
+  surface: "cli",
 };
 
 const failuresOf = (exchange: Exchange) =>
@@ -115,6 +130,114 @@ describe(judgeCase, () => {
     );
   });
 
+  it("should name the case, so that two cases of one path are different", () => {
+    const checks = judgeCase({ ...liveCase, name: "silence" }, liveExchange);
+
+    expect(checks[0]?.name).toBe("GET /health/live (silence): status");
+  });
+
+  it("should compare a header with a text, with a pattern and with its absence", () => {
+    const expected = {
+      ...liveCase.expected,
+      headers: {
+        allow: "POST",
+        "server-timing": /^total;dur=/u,
+        "set-cookie": null,
+        vary: "Origin",
+      },
+    };
+
+    const headers = {
+      "server-timing": "cpu;dur=1",
+      "set-cookie": "language=id",
+      vary: "Origin",
+    };
+
+    const failures = judgeCase(
+      { ...liveCase, expected },
+      { ...liveExchange, response: { body: "", headers, status: 200 } }
+    ).filter((check) => check.name.includes("header") && !check.passed);
+
+    expect(failures).toStrictEqual([
+      {
+        actual: null,
+        expected: "POST",
+        name: "GET /health/live: header allow",
+        passed: false,
+      },
+      {
+        actual: "cpu;dur=1",
+        expected: "/^total;dur=/u",
+        name: "GET /health/live: header server-timing",
+        passed: false,
+      },
+      {
+        actual: "language=id",
+        expected: null,
+        name: "GET /health/live: header set-cookie",
+        passed: false,
+      },
+    ]);
+  });
+
+  it("should pass a header that agrees with its pattern", () => {
+    const expected = {
+      ...liveCase.expected,
+      headers: { "content-type": /^application\/json/u },
+    };
+
+    const checks = judgeCase({ ...liveCase, expected }, liveExchange);
+
+    expect(checks).toContainEqual({
+      actual: "application/json",
+      expected: "application/json",
+      name: "GET /health/live: header content-type",
+      passed: true,
+    });
+  });
+
+  it("should give the parts of a body that it found", () => {
+    const { body: _body, ...rest } = liveCase.expected;
+
+    const verifyCase = {
+      ...liveCase,
+      expected: { ...rest, bodyIncludes: ['"status":"ok"', '"checks":[1]'] },
+    };
+
+    const checks = judgeCase(verifyCase, liveExchange);
+
+    expect(checks).toContainEqual({
+      actual: ['"status":"ok"'],
+      expected: ['"status":"ok"', '"checks":[1]'],
+      name: "GET /health/live: body includes",
+      passed: false,
+    });
+  });
+
+  it("should fail a header and a body part when there is no response", () => {
+    const { response: _response, ...unanswered } = liveExchange;
+
+    const verifyCase = {
+      ...liveCase,
+      expected: {
+        ...liveCase.expected,
+        bodyIncludes: ["ok"],
+        headers: { "set-cookie": null },
+      },
+    };
+
+    const checks = judgeCase(verifyCase, unanswered);
+
+    expect(
+      checks.filter(({ passed }) => !passed).map(({ actual }) => actual)
+    ).toStrictEqual([
+      "no response",
+      "no response",
+      "no response",
+      "no response",
+    ]);
+  });
+
   it("should fail a request that got no response", () => {
     const { response: _response, ...unanswered } = liveExchange;
 
@@ -131,6 +254,54 @@ describe(judgeCase, () => {
         name: "GET /health/live: body",
         passed: false,
       },
+    ]);
+  });
+});
+
+describe(judgeCommand, () => {
+  it("should pass a command with the correct exit code and stdout", () => {
+    expect(
+      judgeCommand(readyCommand, readyRun).map(({ name, passed }) => ({
+        name,
+        passed,
+      }))
+    ).toStrictEqual([
+      { name: "health ready: exit code", passed: true },
+      { name: "health ready: stdout", passed: true },
+    ]);
+  });
+
+  it("should name the expected and the actual exit code and stdout", () => {
+    const checks = judgeCommand(readyCommand, {
+      ...readyRun,
+      exitCode: 1,
+      stdout: "",
+    });
+
+    expect(checks).toStrictEqual([
+      {
+        actual: 1,
+        expected: 0,
+        name: "health ready: exit code",
+        passed: false,
+      },
+      {
+        actual: "",
+        expected: '{"status":"ok","checks":[]}\n',
+        name: "health ready: stdout",
+        passed: false,
+      },
+    ]);
+  });
+
+  it("should not compare a stdout that the case does not state", () => {
+    const checks = judgeCommand(
+      { args: ["health", "live"], expected: { exitCode: 1 } },
+      { ...readyRun, args: ["health", "live"], exitCode: 1 }
+    );
+
+    expect(checks.map((check) => check.name)).toStrictEqual([
+      "health live: exit code",
     ]);
   });
 });
@@ -206,6 +377,37 @@ describe(toEvidence, () => {
     ]);
     expect(evidence.appLog).toStrictEqual(["request with [redacted]"]);
     expect(evidence.checks[0]?.actual).toBe("got [redacted]");
+  });
+
+  it("should keep only the start of a long text, after it removes the secrets", () => {
+    const secret = "s3ss10n-value";
+    const long = `${"x".repeat(3995)}${secret}${"y".repeat(5000)}`;
+
+    const evidence = toEvidence({
+      ...liveRun,
+      commands: [{ ...readyRun, stdout: long }],
+      exchanges: [
+        {
+          ...liveExchange,
+          request: {
+            body: long,
+            headers: { cookie: secret },
+            method: "POST",
+            path: "/mcp",
+          },
+          response: { body: long, headers: {}, status: 200 },
+        },
+      ],
+    });
+
+    const [exchange] = evidence.exchanges;
+    const kept = `${"x".repeat(3995)}[reda... (9005 characters)`;
+
+    expect([
+      exchange?.request.body,
+      exchange?.response?.body,
+      evidence.commands[0]?.stdout,
+    ]).toStrictEqual([kept, kept, kept]);
   });
 
   it("should keep a CORS header, which has no secret value", () => {

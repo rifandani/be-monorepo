@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Predicate } from "effect";
 import type { Schema } from "effect";
 
-import type { VerifyCase } from "./surfaces.ts";
+import type { CommandCase, ExpectedHeader, RequestCase } from "./surfaces.ts";
 
 type Headers = Readonly<Record<string, string>>;
 
@@ -15,11 +15,13 @@ export interface Check {
 }
 
 export interface Exchange {
+  readonly surface: string;
   readonly traceId: string;
   readonly request: {
     readonly method: string;
     readonly path: string;
     readonly headers: Headers;
+    readonly body?: string;
   };
   readonly response?: {
     readonly status: number;
@@ -30,6 +32,14 @@ export interface Exchange {
   readonly hasSpan: boolean;
 }
 
+export interface CommandRun {
+  readonly surface: string;
+  readonly args: readonly string[];
+  readonly exitCode: number | string;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
 export interface Run {
   readonly commit: { readonly sha: string; readonly dirty: boolean };
   readonly surface: string;
@@ -37,6 +47,7 @@ export interface Run {
   readonly isExportedToMaple: boolean;
   readonly checks: readonly Check[];
   readonly exchanges: readonly Exchange[];
+  readonly commands: readonly CommandRun[];
   readonly otherWideEvents: readonly Schema.JsonObject[];
   readonly appLog: readonly string[];
 }
@@ -49,6 +60,7 @@ const NO_RESPONSE = "no response";
 const REDACTED = "[redacted]";
 const SHORTEST_SECRET = 8;
 const LOG_LINES = 40;
+const LONGEST_TEXT = 4000;
 
 const SECRET_NAME =
   /^(?!access-control-).*(?:authorization|cookie|credential|password|secret|session|signature|token|api-?key)/iu;
@@ -64,11 +76,30 @@ export const compare = (
   passed: isDeepStrictEqual(expected, actual),
 });
 
+const compareHeader = (
+  name: string,
+  expected: ExpectedHeader,
+  actual: string | null
+): Check => {
+  if (!(expected instanceof RegExp)) {
+    return compare(name, expected, actual);
+  }
+
+  const isMatch = actual !== null && expected.test(actual);
+
+  return compare(name, isMatch ? actual : String(expected), actual);
+};
+
+const textOf = (body: Schema.Json) =>
+  Predicate.isString(body) ? body : JSON.stringify(body);
+
 export const judgeCase = (
-  { request, expected }: VerifyCase,
-  { response, wideEvents, hasSpan }: Exchange
+  { expected, name, request }: RequestCase,
+  { hasSpan, response, wideEvents }: Exchange
 ): readonly Check[] => {
-  const label = `${request.method} ${request.path}`;
+  const route = `${request.method} ${request.path}`;
+  const label = name === undefined ? route : `${route} (${name})`;
+  const { body, bodyIncludes } = expected;
 
   return [
     compare(
@@ -76,19 +107,60 @@ export const judgeCase = (
       expected.status,
       response?.status ?? NO_RESPONSE
     ),
-    ...(expected.body === undefined
+    ...Object.entries(expected.headers ?? {}).map(([header, value]) =>
+      compareHeader(
+        `${label}: header ${header}`,
+        value,
+        response === undefined
+          ? NO_RESPONSE
+          : (response.headers[header] ?? null)
+      )
+    ),
+    ...(body === undefined
       ? []
       : [
           compare(
             `${label}: body`,
-            expected.body,
+            body,
             response === undefined ? NO_RESPONSE : response.body
+          ),
+        ]),
+    ...(bodyIncludes === undefined
+      ? []
+      : [
+          compare(
+            `${label}: body includes`,
+            bodyIncludes,
+            response === undefined
+              ? NO_RESPONSE
+              : bodyIncludes.filter((part) =>
+                  textOf(response.body).includes(part)
+                )
           ),
         ]),
     compare(`${label}: Wide Events`, expected.wideEvents, wideEvents.length),
     compare(`${label}: exported span`, expected.hasSpan, hasSpan),
   ];
 };
+
+export const judgeCommand = (
+  { args, expected }: CommandCase,
+  run: CommandRun
+): readonly Check[] => {
+  const label = args.join(" ");
+
+  return [
+    compare(`${label}: exit code`, expected.exitCode, run.exitCode),
+    ...(expected.stdout === undefined
+      ? []
+      : [compare(`${label}: stdout`, expected.stdout, run.stdout)]),
+  ];
+};
+
+const shorten = (text: string) =>
+  text.length > LONGEST_TEXT
+    ? `${text.slice(0, LONGEST_TEXT)}... (${String(text.length)} characters)`
+    : text;
 
 const secretParts = (value: string): readonly string[] => [
   value,
@@ -155,7 +227,12 @@ const redactorFor = (exchanges: readonly Exchange[]) => {
       ])
     );
 
-  return { headers, json, object, text };
+  const longText = (value: string) => shorten(text(value));
+
+  const body = (value: Schema.Json): Schema.Json =>
+    Predicate.isString(value) ? longText(value) : json(value);
+
+  return { body, headers, json, longText, object, text };
 };
 
 export const toEvidence = (run: Run): Evidence => {
@@ -169,18 +246,26 @@ export const toEvidence = (run: Run): Evidence => {
       actual: redact.json(check.actual),
       expected: redact.json(check.expected),
     })),
+    commands: run.commands.map((command) => ({
+      ...command,
+      stderr: redact.longText(command.stderr),
+      stdout: redact.longText(command.stdout),
+    })),
     exchanges: run.exchanges.map(({ response, ...exchange }) => ({
       ...exchange,
       request: {
         ...exchange.request,
         headers: redact.headers(exchange.request.headers),
         path: redact.text(exchange.request.path),
+        ...(exchange.request.body !== undefined && {
+          body: redact.longText(exchange.request.body),
+        }),
       },
       wideEvents: exchange.wideEvents.map(redact.object),
       ...(response !== undefined && {
         response: {
           ...response,
-          body: redact.json(response.body),
+          body: redact.body(response.body),
           headers: redact.headers(response.headers),
         },
       }),
@@ -205,7 +290,7 @@ export const report = ({
   surface,
 }: Evidence): readonly string[] => [
   ...checks.map(describeCheck),
-  ...(result === "fail"
+  ...(result === "fail" && appLog.length > 0
     ? ["app log:", ...appLog.slice(-LOG_LINES).map((line) => `  ${line}`)]
     : []),
   `${surface}: ${result}, ${String(checks.length)} checks, ${String(checks.filter((check) => !check.passed).length)} failed`,

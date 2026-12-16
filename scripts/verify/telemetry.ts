@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 
 export interface TelemetryExport {
   readonly path: string;
@@ -6,7 +6,7 @@ export interface TelemetryExport {
   readonly body: Buffer;
 }
 
-const decodeLogs = Schema.decodeUnknownSync(
+const decodeLogs = Schema.decodeUnknownResult(
   Schema.fromJsonString(
     Schema.Struct({
       resourceLogs: Schema.Array(
@@ -29,22 +29,40 @@ const decodeLogs = Schema.decodeUnknownSync(
   { errors: "all" }
 );
 
-const wideEventsOf = (otlpLogs: string): readonly Schema.JsonObject[] =>
-  decodeLogs(otlpLogs).resourceLogs.flatMap(({ scopeLogs }) =>
+type DecodedLogs = Result.Result.Success<ReturnType<typeof decodeLogs>>;
+
+const wideEventsOf = ({
+  resourceLogs,
+}: DecodedLogs): readonly Schema.JsonObject[] =>
+  resourceLogs.flatMap(({ scopeLogs }) =>
     scopeLogs.flatMap(({ logRecords }) =>
       logRecords.map((record) => record.body.stringValue)
     )
   );
 
+interface WideEvents {
+  readonly events: readonly Schema.JsonObject[];
+  readonly failures: readonly string[];
+}
+
 export const readWideEvents = (
   exports: readonly TelemetryExport[]
-): readonly Schema.JsonObject[] =>
-  exports
-    .filter(
-      ({ contentType, path }) =>
-        path === "/v1/logs" && contentType.startsWith("application/json")
-    )
-    .flatMap(({ body }) => wideEventsOf(body.toString("utf-8")));
+): WideEvents => {
+  const decoded = exports.flatMap(({ body, contentType, path }) =>
+    path === "/v1/logs" && contentType.startsWith("application/json")
+      ? [decodeLogs(body.toString("utf-8"))]
+      : []
+  );
+
+  return {
+    events: decoded.flatMap((result) =>
+      Result.isSuccess(result) ? wideEventsOf(result.success) : []
+    ),
+    failures: decoded.flatMap((result) =>
+      Result.isFailure(result) ? [String(result.failure)] : []
+    ),
+  };
+};
 
 export const hasSpan = (
   exports: readonly TelemetryExport[],

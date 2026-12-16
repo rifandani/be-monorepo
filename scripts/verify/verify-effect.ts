@@ -1,23 +1,42 @@
 #!/usr/bin/env bun
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { Schema } from "effect";
+import type { Schema } from "effect";
 
 import { startApp } from "./app-process.ts";
-import { PROBES_SURFACE } from "./surfaces.ts";
-import type { Surface, VerifyCase } from "./surfaces.ts";
+import { runCommand } from "./command-run.ts";
+import { sendRequest } from "./send-request.ts";
+import { listSurfaces, mapChecks, selectSurfaces } from "./surface-map.ts";
+import { OPENAPI_PATH, SURFACES } from "./surfaces.ts";
+import type { Surface } from "./surfaces.ts";
 import { startTelemetryRecorder } from "./telemetry-recorder.ts";
 import { hasSpan, readWideEvents } from "./telemetry.ts";
-import { compare, judgeCase, toEvidence, report } from "./verify-core.ts";
-import type { Check, Exchange } from "./verify-core.ts";
+import {
+  compare,
+  judgeCase,
+  judgeCommand,
+  report,
+  toEvidence,
+} from "./verify-core.ts";
+import type { Check, Exchange, Run } from "./verify-core.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const REPORT_DIR = path.join(REPO_ROOT, ".verify-reports");
-const REQUEST_LIMIT_MILLIS = 10_000;
 const PARENT_POLL_MILLIS = 250;
+
+const selection = selectSurfaces(process.argv.slice(2), SURFACES);
+
+if (selection.kind === "refused") {
+  console.error(`verify: ${selection.message}`);
+  process.exit(1);
+}
+
+if (selection.kind === "list") {
+  console.log(listSurfaces(SURFACES).join("\n"));
+  process.exit(0);
+}
 
 const interruption = new AbortController();
 
@@ -44,73 +63,6 @@ const git = (...args: readonly string[]) =>
     stdio: ["ignore", "pipe", "ignore"],
   }).trim();
 
-const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json), {
-  errors: "all",
-});
-
-const readBody = async (response: Response): Promise<Schema.Json> => {
-  const text = await response.text();
-
-  return response.headers.get("content-type")?.includes("json") === true
-    ? parseJson(text)
-    : text;
-};
-
-const readHeaders = (headers: Headers) => {
-  const cookies = headers.getSetCookie();
-
-  return {
-    ...Object.fromEntries(headers),
-    ...(cookies.length > 0 && { "set-cookie": cookies.join(", ") }),
-  };
-};
-
-const send = async (
-  url: string,
-  { request }: VerifyCase,
-  signal: AbortSignal
-): Promise<Omit<Exchange, "hasSpan" | "wideEvents">> => {
-  const traceId = randomBytes(16).toString("hex");
-  const spanId = randomBytes(8).toString("hex");
-
-  const headers = {
-    ...request.headers,
-    traceparent: `00-${traceId}-${spanId}-01`,
-  };
-
-  const sent = {
-    request: { headers, method: request.method, path: request.path },
-    traceId,
-  };
-
-  try {
-    const response = await fetch(`${url}${request.path}`, {
-      headers,
-      method: request.method,
-      redirect: "manual",
-      signal: AbortSignal.any([
-        signal,
-        AbortSignal.timeout(REQUEST_LIMIT_MILLIS),
-      ]),
-    });
-
-    return {
-      ...sent,
-      response: {
-        body: await readBody(response),
-        headers: readHeaders(response.headers),
-        status: response.status,
-      },
-    };
-  } catch (error) {
-    console.error(
-      `verify: ${request.method} ${request.path}: ${String(error)}`
-    );
-
-    return sent;
-  }
-};
-
 const waitForStart = async (app: Awaited<ReturnType<typeof startApp>>) => {
   try {
     await app.waitUntilReady();
@@ -121,7 +73,127 @@ const waitForStart = async (app: Awaited<ReturnType<typeof startApp>>) => {
   }
 };
 
-const verify = async (surface: Surface) => {
+const inSurface = (surface: Surface, checks: readonly Check[]) =>
+  checks.map((check) => ({ ...check, name: `${surface.name}: ${check.name}` }));
+
+const sendAll = async (
+  surfaces: readonly Surface[],
+  url: string,
+  signal: AbortSignal
+) =>
+  Array.fromAsync(surfaces, async (surface) =>
+    Promise.all(
+      (surface.requests?.(url) ?? []).map(async (verifyCase) => ({
+        answer: await sendRequest(url, verifyCase, signal),
+        surface,
+        verifyCase,
+      }))
+    )
+  );
+
+type RequestRun = Pick<
+  Run,
+  "appLog" | "checks" | "exchanges" | "isExportedToMaple" | "otherWideEvents"
+>;
+
+const NO_REQUESTS: RequestRun = {
+  appLog: [],
+  checks: [],
+  exchanges: [],
+  isExportedToMaple: false,
+  otherWideEvents: [],
+};
+
+const verifyRequests = async (
+  surfaces: readonly Surface[]
+): Promise<RequestRun> => {
+  const recorder = await startTelemetryRecorder();
+  const app = await startApp(recorder.endpoint, interruption.signal);
+  const signal = AbortSignal.any([interruption.signal, app.exited]);
+
+  const start = await waitForStart(app);
+
+  const sent = await sendAll(
+    start === "ready" ? surfaces : [],
+    app.url,
+    signal
+  );
+
+  const answers = sent.flat();
+
+  const stop = await app.stop();
+  const wideEvents = readWideEvents(recorder.exports);
+
+  await recorder.close();
+
+  const judged = answers.map(({ answer, surface, verifyCase }) => {
+    const exchange: Exchange = {
+      surface: surface.name,
+      ...answer,
+      hasSpan: hasSpan(recorder.exports, answer.traceId),
+      wideEvents: wideEvents.events.filter(
+        (event) => event.traceId === answer.traceId
+      ),
+    };
+
+    return {
+      checks: inSurface(surface, judgeCase(verifyCase, exchange)),
+      exchange,
+    };
+  });
+
+  const traceIds = new Set<Schema.Json | undefined>(
+    answers.map(({ answer }) => answer.traceId)
+  );
+
+  const otherWideEvents = wideEvents.events.filter(
+    (event) => !traceIds.has(event.traceId)
+  );
+
+  const checks = [
+    compare("app start", "ready", start),
+    ...judged.flatMap((result) => result.checks),
+    compare("Wide Event exports with an error", [], wideEvents.failures),
+    compare("Wide Events of no request", 0, otherWideEvents.length),
+    compare("app stop", "stopped", stop),
+  ];
+
+  return {
+    appLog: app.log,
+    checks,
+    exchanges: judged.map((result) => result.exchange),
+    isExportedToMaple: recorder.isExportedToMaple,
+    otherWideEvents,
+  };
+};
+
+const verifyCommands = async (surfaces: readonly Surface[]) =>
+  Promise.all(
+    surfaces.flatMap((surface) =>
+      (surface.commands ?? []).map(async (commandCase) => {
+        const run = await runCommand(
+          surface.name,
+          commandCase,
+          interruption.signal
+        );
+
+        return {
+          checks: inSurface(surface, judgeCommand(commandCase, run)),
+          run,
+        };
+      })
+    )
+  );
+
+const checkMap = (exchanges: readonly Exchange[]) => {
+  const openApi = exchanges.find(
+    ({ request }) => request.method === "GET" && request.path === OPENAPI_PATH
+  );
+
+  return mapChecks(SURFACES, openApi?.response?.body ?? null);
+};
+
+const verify = async (name: string, surfaces: readonly Surface[]) => {
   const startedAt = new Date().toISOString();
 
   const commit = {
@@ -129,71 +201,33 @@ const verify = async (surface: Surface) => {
     sha: git("rev-parse", "HEAD"),
   };
 
-  const recorder = await startTelemetryRecorder();
-  const app = await startApp(recorder.endpoint, interruption.signal);
-  const signal = AbortSignal.any([interruption.signal, app.exited]);
+  const requests = surfaces.some((surface) => surface.requests !== undefined)
+    ? await verifyRequests(surfaces)
+    : NO_REQUESTS;
 
-  const start = await waitForStart(app);
-
-  const answers = await Promise.all(
-    (start === "ready" ? surface.cases : []).map(async (verifyCase) => ({
-      answer: await send(app.url, verifyCase, signal),
-      verifyCase,
-    }))
-  );
-
-  const stop = await app.stop();
-  const wideEvents = readWideEvents(recorder.exports);
-
-  await recorder.close();
-
-  const judged = answers.map(({ verifyCase, answer }) => {
-    const exchange: Exchange = {
-      ...answer,
-      hasSpan: hasSpan(recorder.exports, answer.traceId),
-      wideEvents: wideEvents.filter(
-        (event) => event.traceId === answer.traceId
-      ),
-    };
-
-    return { checks: judgeCase(verifyCase, exchange), exchange };
-  });
-
-  const traceIds = new Set<Schema.Json | undefined>(
-    answers.map(({ answer }) => answer.traceId)
-  );
-
-  const otherWideEvents = wideEvents.filter(
-    (event) => !traceIds.has(event.traceId)
-  );
-
-  const checks: Check[] = [
-    compare("app start", "ready", start),
-    ...judged.flatMap((result) => result.checks),
-    compare("Wide Events of no request", 0, otherWideEvents.length),
-    compare("app stop", "stopped", stop),
-  ];
+  const commands = await verifyCommands(surfaces);
 
   return toEvidence({
-    appLog: app.log,
-    checks,
+    ...requests,
+    checks: [
+      ...requests.checks,
+      ...commands.flatMap((command) => command.checks),
+      ...(surfaces.length === SURFACES.length
+        ? checkMap(requests.exchanges)
+        : []),
+    ],
+    commands: commands.map((command) => command.run),
     commit,
-    exchanges: judged.map((result) => result.exchange),
-    isExportedToMaple: recorder.isExportedToMaple,
-    otherWideEvents,
     startedAt,
-    surface: surface.name,
+    surface: name,
   });
 };
 
-const evidencePath = path.join(
-  REPORT_DIR,
-  `effect-${PROBES_SURFACE.name}.json`
-);
+const evidencePath = path.join(REPORT_DIR, `effect-${selection.name}.json`);
 
 rmSync(evidencePath, { force: true });
 
-const evidence = await verify(PROBES_SURFACE);
+const evidence = await verify(selection.name, selection.surfaces);
 
 mkdirSync(REPORT_DIR, { recursive: true });
 

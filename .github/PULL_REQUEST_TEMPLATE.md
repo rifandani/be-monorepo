@@ -9,6 +9,10 @@
 
 <!-- Screenshots when visual; test or console output when execution-based. -->
 
+<!-- Runtime behaviour of the `effect` app changed? Run `bun verify:effect` before and after the change, and attach the evidence files from `.verify-reports/`. If not, delete the next line. -->
+
+- **`verify:effect` evidence:**
+
 ## Merge Danger
 
 **Door:** <!-- one-way or two-way -->
