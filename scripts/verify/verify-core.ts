@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Predicate } from "effect";
 import type { Schema } from "effect";
 
+import { isSecretName, redactorFor, redactSecret } from "./redaction.ts";
 import type { CommandCase, ExpectedHeader, RequestCase } from "./surfaces.ts";
 
 type Headers = Readonly<Record<string, string>>;
@@ -65,13 +66,8 @@ interface Evidence extends Run {
 }
 
 const NO_RESPONSE = "no response";
-const REDACTED = "[redacted]";
-const SHORTEST_SECRET = 8;
 const LOG_LINES = 40;
 const LONGEST_TEXT = 4000;
-
-const SECRET_NAME =
-  /^(?!access-control-).*(?:authorization|cookie|credential|password|secret|session|signature|token|api-?key)/iu;
 
 export const compare = (
   name: string,
@@ -84,7 +80,7 @@ export const compare = (
   passed: isDeepStrictEqual(expected, actual),
 });
 
-const compareHeader = (
+const compareValue = (
   name: string,
   expected: ExpectedHeader,
   actual: string | null
@@ -96,6 +92,30 @@ const compareHeader = (
   const isMatch = actual !== null && expected.test(actual);
 
   return compare(name, isMatch ? actual : String(expected), actual);
+};
+
+const compareHeader = (
+  label: string,
+  header: string,
+  expected: ExpectedHeader,
+  response: Exchange["response"]
+): Check => {
+  const name = `${label}: header ${header}`;
+
+  const check = compareValue(
+    name,
+    expected,
+    response === undefined ? NO_RESPONSE : (response.headers[header] ?? null)
+  );
+
+  return isSecretName(header)
+    ? {
+        ...check,
+        actual:
+          response === undefined ? NO_RESPONSE : redactSecret(check.actual),
+        expected: redactSecret(check.expected),
+      }
+    : check;
 };
 
 const textOf = (body: Schema.Json) =>
@@ -122,13 +142,7 @@ export const judgeCase = (
       response?.status ?? NO_RESPONSE
     ),
     ...Object.entries(expected.headers ?? {}).map(([header, value]) =>
-      compareHeader(
-        `${label}: header ${header}`,
-        value,
-        response === undefined
-          ? NO_RESPONSE
-          : (response.headers[header] ?? null)
-      )
+      compareHeader(label, header, value, response)
     ),
     ...(body === undefined
       ? []
@@ -186,81 +200,15 @@ const shorten = (text: string) =>
     ? `${text.slice(0, LONGEST_TEXT)}... (${String(text.length)} characters)`
     : text;
 
-const secretParts = (value: string): readonly string[] => [
-  value,
-  value.replace(/^\S+\s+/u, ""),
-  ...value
-    .split(/[;,]\s*/u)
-    .map((pair) => pair.slice(pair.indexOf("=") + 1).trim()),
-];
-
-const secretsOf = (exchanges: readonly Exchange[]): readonly string[] =>
-  exchanges
-    .flatMap(({ request, response }) => [
-      ...Object.entries(request.headers),
-      ...Object.entries(response?.headers ?? {}),
-    ])
-    .flatMap(([name, value]) =>
-      SECRET_NAME.test(name) ? secretParts(value) : []
-    )
-    .filter((secret) => secret.length >= SHORTEST_SECRET)
-    .toSorted((left, right) => right.length - left.length);
-
-const isJsonArray = (value: Schema.Json): value is Schema.JsonArray =>
-  Array.isArray(value);
-
-const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
-  Predicate.isObject(value);
-
-const redactorFor = (exchanges: readonly Exchange[]) => {
-  const secrets = secretsOf(exchanges);
-
-  const text = (value: string) =>
-    secrets.reduce(
-      (redacted, secret) => redacted.replaceAll(secret, REDACTED),
-      value
-    );
-
-  const json = (value: Schema.Json): Schema.Json => {
-    if (Predicate.isString(value)) {
-      return text(value);
-    }
-
-    if (isJsonArray(value)) {
-      return value.map(json);
-    }
-
-    return isJsonObject(value) ? object(value) : value;
-  };
-
-  const object = (value: Schema.JsonObject): Schema.JsonObject =>
-    Object.fromEntries(
-      Object.entries(value).map(([name, field]) => [
-        name,
-        Predicate.isString(field) && SECRET_NAME.test(name)
-          ? REDACTED
-          : json(field),
-      ])
-    );
-
-  const headers = (values: Headers): Headers =>
-    Object.fromEntries(
-      Object.entries(values).map(([name, value]) => [
-        name,
-        SECRET_NAME.test(name) ? REDACTED : text(value),
-      ])
-    );
-
-  const longText = (value: string) => shorten(text(value));
-
-  const body = (value: Schema.Json): Schema.Json =>
-    Predicate.isString(value) ? longText(value) : json(value);
-
-  return { body, headers, json, longText, object, text };
-};
-
 export const toEvidence = (run: Run): Evidence => {
-  const redact = redactorFor(run.exchanges);
+  const redact = redactorFor(
+    run.exchanges.flatMap(({ request, response }) => [
+      request.headers,
+      response?.headers ?? {},
+    ])
+  );
+
+  const longText = (value: string) => shorten(redact.text(value));
 
   return {
     ...run,
@@ -269,11 +217,12 @@ export const toEvidence = (run: Run): Evidence => {
       ...check,
       actual: redact.json(check.actual),
       expected: redact.json(check.expected),
+      name: redact.text(check.name),
     })),
     commands: run.commands.map((command) => ({
       ...command,
-      stderr: redact.longText(command.stderr),
-      stdout: redact.longText(command.stdout),
+      stderr: longText(command.stderr),
+      stdout: longText(command.stdout),
     })),
     exchanges: run.exchanges.map(({ response, ...exchange }) => ({
       ...exchange,
@@ -282,14 +231,16 @@ export const toEvidence = (run: Run): Evidence => {
         headers: redact.headers(exchange.request.headers),
         path: redact.text(exchange.request.path),
         ...(exchange.request.body !== undefined && {
-          body: redact.longText(exchange.request.body),
+          body: longText(exchange.request.body),
         }),
       },
       wideEvents: exchange.wideEvents?.map(redact.object) ?? null,
       ...(response !== undefined && {
         response: {
           ...response,
-          body: redact.body(response.body),
+          body: Predicate.isString(response.body)
+            ? longText(response.body)
+            : redact.json(response.body),
           headers: redact.headers(response.headers),
         },
       }),
