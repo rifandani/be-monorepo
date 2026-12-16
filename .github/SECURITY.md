@@ -6,7 +6,7 @@ Currently, only the latest on `main` is supported with security updates.
 
 ## Reporting a Vulnerability
 
-Report via a private channel to the Application lead when possible. If that is unavailable, open a GitHub issue labeled `security` and avoid including exploit details in public text.
+Report it privately: on GitHub, open the **Security** tab of this repository and select **Report a vulnerability**. If that is unavailable, open a GitHub issue and do not include exploit details, because issues are public.
 
 ## Secure development process
 
@@ -14,23 +14,26 @@ Aligned with OWASP Top 10 (2021) as the secure-coding baseline. ASVS is not mand
 
 ### CI/CD controls
 
-| Control | Workflow | Tool | Blocks merge/release |
+| Control | Workflow | Tool | Fails the job |
 | --- | --- | --- | --- |
 | Secret detection | `ci.yml` | gitleaks | Any finding |
 | SCA / dependency scanning | `security.yml` | [OSV-Scanner](https://github.com/google/osv-scanner) via `scripts/security/sca-gate.ts` | High and Critical |
 | SAST | `security.yml` | CodeQL (`security-extended`) | security-severity ≥ 7.0 (High/Critical) |
-| DAST / pentest / platform assessment | — | — | Out of scope (Security Governance item 10) |
+| DAST, passive baseline | `dast.yml`, each week and manual | [OWASP ZAP](https://www.zaproxy.org) against the production URLs | High. It has no PR trigger, so it cannot block a merge |
+| Pentest / platform assessment | — | — | Out of scope (Security Governance item 10) |
 | Container / IaC scanning | — | — | N/A (no production images / IaC in repo) |
+
+The DAST job skips an app until its repository variable (`PROD_HONO_URL` or `PROD_EFFECT_URL`) is set. The active ZAP plans run only on local targets: see the [DAST how-to](../docs/security/dast-how-to.md).
 
 Dependabot (`.github/dependabot.yml`) opens monthly update PRs; it does not replace the SCA gate.
 
-### Severity → release gate
+### Severity → CI gate
 
 | Severity | Gate | Exception |
 | --- | --- | --- |
-| Critical | Blocks | Not allowlistable. PR label `security-exception` only, Application lead approval |
-| High | Blocks | Timed entry in `.github/security/sca-allowlist.json` (SCA) and/or `security-exception` label |
-| Medium / Low | Does not block | Track and fix in normal backlog |
+| Critical | Fails the job | Not allowlistable. PR label `security-exception` only, Application lead approval |
+| High | Fails the job | Timed entry in `.github/security/sca-allowlist.json` (SCA) and/or `security-exception` label |
+| Medium / Low | Does not fail the job | Track and fix in normal backlog |
 
 **Exception approval:** Application lead applies the `security-exception` label on the PR (or renews an SCA allowlist entry with a new `expires` date and reason). Infrastructure owns pipeline capability; Application lead owns risk acceptance.
 
