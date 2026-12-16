@@ -30,13 +30,15 @@ reject !42: barrel export is intentional, nothing documents it
 
 ## Layers
 
-Enforcement beats prose: a guard fires on every PR without anyone remembering it, while a prose rule waits for the next reader to notice it. A lesson lands on the first layer that can catch it.
+Enforcement beats prose: a guard fires on every PR without anyone remembering it, while a prose rule waits for the next reader to notice it. A lesson lands on the first layer that can catch it, after its source example is gone.
 
 | Layer | Catches | Target |
 |-------|---------|--------|
+| **Source example** | A mistake that the author copied from this repo | the copied code, test or doc: delete it, or change its API |
 | **Shipped rule** | A pattern oxlint or oxfmt already names, including `ultracite` presets and installed plugins | `oxlint.config.ts` `rules` / `overrides`; `oxfmt.config.ts` |
 | **Custom rule** | A single-file syntax pattern no shipped rule covers | a local JS plugin registered in `jsPlugins` |
 | **Fallow policy** | Structure across files: imports, boundaries, banned calls, duplication, complexity, dead code, dependencies | `.fallowrc.json` |
+| **Verify case** | Behaviour of the running `effect` app that no static check can see | a case in `scripts/verify/surfaces.ts`, proved with `bun verify:effect <surface>` |
 | **Prose** | Intent, trade-offs, naming judgment — nothing executable can see it | root `AGENTS.md`, `apps/web/AGENTS.md`, or the doc it links |
 
 Most lessons are an existing rule left off. Reach for a custom rule only when the rule lists have nothing close, and for prose only when no checker can see the pattern.

@@ -8,6 +8,7 @@ const Payload = Schema.Struct({
     command: Schema.optional(Schema.String),
     file_path: Schema.optional(Schema.String),
     notebook_path: Schema.optional(Schema.String),
+    path: Schema.optional(Schema.String),
   }),
   tool_name: Schema.optional(Schema.String),
 });
@@ -37,7 +38,7 @@ export const editedFiles = (raw: string): string[] => {
   const files =
     tool === "apply_patch"
       ? patchFiles(input.command ?? "")
-      : [input.file_path ?? input.notebook_path ?? ""].filter(
+      : [input.file_path ?? input.notebook_path ?? input.path ?? ""].filter(
           (file) => file !== ""
         );
 

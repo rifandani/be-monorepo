@@ -207,7 +207,7 @@ jobs:
         run: bun verify:effect
 
       - name: Save the evidence as artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: verify-effect-evidence

@@ -52,6 +52,22 @@ describe("start of the app", () => {
     })
   );
 
+  it.live("names an invalid PORTLESS_URL, also when APP_URL is correct", () =>
+    Effect.gen(function* invalidPortless() {
+      const exit = yield* start({
+        APP_TITLE: "effect",
+        APP_URL: "https://effect.be-monorepo.localhost/",
+        OTEL_EXPORTER_OTLP_ENDPOINT: "not a url",
+        PORTLESS_URL: "not a url",
+      });
+
+      assert.deepStrictEqual(namesOf(exit), [
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "PORTLESS_URL",
+      ]);
+    })
+  );
+
   it.live("names each invalid setting, also one that has a default", () =>
     Effect.gen(function* allInvalid() {
       const exit = yield* start({

@@ -17,8 +17,11 @@ const VERSION_FILE = /^\s*bun-version-file:\s*["']?package\.json["']?\s*$/mu;
 const OWN_VERSION =
   /\bbun-version["']?\s*:|\boven\/bun\b|\bbun\.(?:sh|com)\/install\b|\bbun upgrade\b|(?<![\w-])bun@/u;
 
+const GLOBAL_NPM_BUN =
+  /\bnpm\b(?=[^&;|]*\s(?:-g|--global)(?:\s|$))[^&;|]*\sbun(?:["'\s]|$)/u;
+
 const CHANGES_LOCKFILE =
-  /\bbun (?:add|i|install|remove|rm|update)\b(?!.*--frozen-lockfile)/u;
+  /\bbun (?:-\S+(?: [^\s-]\S*)? )*(?:add|i|install|remove|rm|update)\b(?!.*--frozen-lockfile)/u;
 
 const bunProblems = (workflow: string): string[] => {
   const text = workflow.replaceAll(/(?:^|\s)#.*$/gmu, "");
@@ -34,7 +37,7 @@ const bunProblems = (workflow: string): string[] => {
       .filter((step) => !VERSION_FILE.test(step))
       .map(() => `setup-bun does not read package.json. ${FIX_VERSION}`),
     ...lines
-      .filter((line) => OWN_VERSION.test(line))
+      .filter((line) => OWN_VERSION.test(line) || GLOBAL_NPM_BUN.test(line))
       .map((line) => `"${line}" selects a Bun version. ${FIX_VERSION}`),
     ...lines
       .filter((line) => CHANGES_LOCKFILE.test(line))
@@ -88,23 +91,38 @@ describe("workflow Bun policy", () => {
     ["a Bun container image", "    container: oven/bun:1.4.0\n"],
     ["the install script", "run: curl -fsSL https://bun.sh/install | bash\n"],
     ["a global npm install", "run: npm install -g bun@1.4.0\n"],
+    ["a global npm install with no version", "run: npm install -g bun\n"],
+    ["a short global npm install", "run: npm i --global bun\n"],
+    ["a global npm install with a late flag", "run: npm install bun -g\n"],
+    ["a global install of two packages", "run: npm add -g tsx bun\n"],
   ])("refuses %s", (_case, workflow) => {
     expect(bunProblems(workflow)).not.toStrictEqual([]);
   });
 
-  it.each(["bun install", "bun i", "bun add left-pad", "bun update"])(
-    "refuses `%s`, because it can change the lockfile",
-    (command) => {
-      expect(bunProblems(`        run: ${command}\n`)).toStrictEqual([
-        `"run: ${command}" can change the lockfile. ${FIX_INSTALL}`,
-      ]);
-    }
-  );
+  it.each([
+    "bun install",
+    "bun i",
+    "bun add left-pad",
+    "bun update",
+    "bun --cwd apps/hono install",
+    "bun --cwd=apps/hono add left-pad",
+    "bun --silent install",
+  ])("refuses `%s`, because it can change the lockfile", (command) => {
+    expect(bunProblems(`        run: ${command}\n`)).toStrictEqual([
+      `"run: ${command}" can change the lockfile. ${FIX_INSTALL}`,
+    ]);
+  });
 
-  it.each(["bun ci", "bun install --frozen-lockfile"])(
-    "accepts `%s`",
-    (command) => {
-      expect(bunProblems(`        run: ${command}\n`)).toStrictEqual([]);
-    }
-  );
+  it.each([
+    "bun ci",
+    "bun --cwd apps/hono ci",
+    "bun --cwd apps/hono install --frozen-lockfile",
+    "bun install --frozen-lockfile",
+    "bun run install-browsers",
+    "npm install -g portless",
+    "npm install -g portless && bun ci",
+    "npm install -g bun-types",
+  ])("accepts `%s`", (command) => {
+    expect(bunProblems(`        run: ${command}\n`)).toStrictEqual([]);
+  });
 });

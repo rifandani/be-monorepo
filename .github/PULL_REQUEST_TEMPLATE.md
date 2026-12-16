@@ -9,7 +9,7 @@
 
 <!-- Screenshots when visual; test or console output when execution-based. -->
 
-<!-- Runtime behaviour of the `effect` app changed? Run `bun verify:effect` before and after the change, and attach the evidence files from `.verify-reports/`. If not, delete the next line. -->
+<!-- Runtime behaviour of the `effect` app changed? Run `bun verify:effect` before the change, then copy its file in `.verify-reports/` to a different name, because the next run of the same surface replaces it. Run the command again after the change, and attach both files. If not, delete the next line. -->
 
 - **`verify:effect` evidence:**
 

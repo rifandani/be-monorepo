@@ -1,23 +1,11 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { Option, Schema } from "effect";
-
 import { editedFiles } from "./edited-files.ts";
-import type { HookAnswer } from "./hook-answer.ts";
+import { isCursorToolEvent, SILENT } from "./hook-event.ts";
+import type { HookAnswer } from "./hook-event.ts";
 
 const UPDATE_SCRIPT = "scripts/update-vendored-repos.ts";
-
-const SILENT: HookAnswer = { exitCode: 0, stderr: "", stdout: "" };
-
-const CursorEvent = Schema.Struct({
-  hook_event_name: Schema.Literal("preToolUse"),
-});
-
-const decodeCursorEvent = Schema.decodeUnknownOption(
-  Schema.fromJsonString(CursorEvent),
-  { errors: "all" }
-);
 
 const resolveLinks = (file: string): string =>
   existsSync(file)
@@ -60,7 +48,7 @@ export const answerVendoredEdit = (
 
   const reason = refusal(files);
 
-  return Option.isSome(decodeCursorEvent(raw))
+  return isCursorToolEvent(raw)
     ? {
         ...SILENT,
         stdout: JSON.stringify({

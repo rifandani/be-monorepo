@@ -3,6 +3,7 @@ import path from "node:path";
 import { text } from "node:stream/consumers";
 
 import { answerEdit } from "./edit-lint.ts";
+import { giveAnswer } from "./hook-event.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -19,8 +20,4 @@ const answer = answerEdit(await text(process.stdin), root, (files) => {
   };
 });
 
-process.stdout.write(answer.stdout);
-
-process.stderr.write(answer.stderr);
-
-process.exitCode = answer.exitCode;
+giveAnswer(answer, process);

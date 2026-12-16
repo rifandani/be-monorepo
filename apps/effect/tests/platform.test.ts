@@ -9,12 +9,14 @@ import { MCP_PATH } from "#app/paths.ts";
 import { LIVE_PATH } from "#features/health/api.ts";
 import { MCP_MAX_BODY } from "#server/mcp-body-limit.ts";
 import { NOT_FOUND_MESSAGE } from "#server/not-found.ts";
+import { ROUTER_CONFIG } from "#server/route-match.ts";
 
 import { ALLOWED_ORIGIN, testConfig } from "./test-app.ts";
 
 const served = HttpRouter.serve(app.pipe(Layer.provide(testConfig())), {
   disableListenLog: true,
   disableLogger: true,
+  routerConfig: ROUTER_CONFIG,
 }).pipe(Layer.provideMerge(NodeHttpServer.layerTest));
 
 const OK = { checks: [], status: "ok" };

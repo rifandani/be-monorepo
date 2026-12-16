@@ -1,18 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { deniedReads } from "./claude-settings.ts";
+
 const ROOT = new URL("../../", import.meta.url);
 
-const settings = JSON.parse(
-  readFileSync(new URL(".claude/settings.json", ROOT), "utf-8")
-) as { permissions: { deny: string[] } };
-
-const deniedPatterns = settings.permissions.deny.flatMap(
-  (rule) => /^Read\((?<pattern>.+)\)$/u.exec(rule)?.groups?.pattern ?? []
-);
+const deniedPatterns = deniedReads();
 
 const rulesThatHide = (file: string) =>
   deniedPatterns.filter(

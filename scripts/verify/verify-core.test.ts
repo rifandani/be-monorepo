@@ -196,7 +196,7 @@ describe(judgeCase, () => {
         passed: false,
       },
       {
-        actual: "language=id",
+        actual: "[redacted]",
         expected: null,
         name: "GET /health/live: header set-cookie",
         passed: false,
@@ -218,6 +218,35 @@ describe(judgeCase, () => {
       name: "GET /health/live: header content-type",
       passed: true,
     });
+  });
+
+  it("should compare the value of a secret header and then redact both sides", () => {
+    const expected = {
+      ...liveCase.expected,
+      headers: { "set-cookie": /^session=abc;/u, "x-api-key": "k1" },
+    };
+
+    const headers = { "set-cookie": "session=abc; Path=/", "x-api-key": "k2" };
+
+    const checks = judgeCase(
+      { ...liveCase, expected },
+      { ...liveExchange, response: { body: "", headers, status: 200 } }
+    ).filter((check) => check.name.includes("header"));
+
+    expect(checks).toStrictEqual([
+      {
+        actual: "[redacted]",
+        expected: "[redacted]",
+        name: "GET /health/live: header set-cookie",
+        passed: true,
+      },
+      {
+        actual: "[redacted]",
+        expected: "[redacted]",
+        name: "GET /health/live: header x-api-key",
+        passed: false,
+      },
+    ]);
   });
 
   it("should give the parts of a body that it found", () => {
@@ -260,6 +289,21 @@ describe(judgeCase, () => {
       "no response",
       "no response",
     ]);
+  });
+
+  it("should redact the expected value of a secret header when there is no response", () => {
+    const { response: _response, ...unanswered } = liveExchange;
+
+    const expected = { ...liveCase.expected, headers: { "x-api-key": "k1" } };
+
+    const checks = judgeCase({ ...liveCase, expected }, unanswered);
+
+    expect(checks).toContainEqual({
+      actual: "no response",
+      expected: "[redacted]",
+      name: "GET /health/live: header x-api-key",
+      passed: false,
+    });
   });
 
   it("should fail a request that got no response", () => {
@@ -410,6 +454,110 @@ describe(toEvidence, () => {
     expect(evidence.checks[0]?.actual).toBe("got [redacted]");
   });
 
+  it("should not contain a short value of a secret header where the app repeats it", () => {
+    const evidence = toEvidence({
+      ...liveRun,
+      appLog: ["session abc, pin 4711, key=k/1", "abcd is not abc"],
+      checks: [{ ...passedCheck, actual: { pin: 4711 }, name: "key k/1" }],
+      exchanges: [
+        {
+          ...liveExchange,
+          request: {
+            headers: {
+              authorization: "Basic k/1",
+              cookie: 'session="abc"',
+              "x-session-pin": "4711",
+            },
+            method: "GET",
+            path: "/health/live?session=abc",
+          },
+          response: {
+            body: { abc: "abc", list: ["(abc)", 4711, 471] },
+            headers: { "x-echo": "abc" },
+            status: 200,
+          },
+        },
+      ],
+    });
+
+    expect(evidence.appLog).toStrictEqual([
+      "session [redacted], pin [redacted], key=[redacted]",
+      "abcd is not [redacted]",
+    ]);
+    expect(evidence.checks).toStrictEqual([
+      { ...passedCheck, actual: { pin: "[redacted]" }, name: "key [redacted]" },
+    ]);
+    expect(evidence.exchanges[0]?.request.path).toBe(
+      "/health/live?session=[redacted]"
+    );
+    expect(evidence.exchanges[0]?.response).toStrictEqual({
+      body: {
+        "[redacted]": "[redacted]",
+        list: ["([redacted])", "[redacted]", 471],
+      },
+      headers: { "x-echo": "[redacted]" },
+      status: 200,
+    });
+  });
+
+  it("should keep the text that only agrees with an attribute or with the language cookie", () => {
+    const appLog = ["GET /openapi with id 1, Max-Age, Lax"];
+
+    const evidence = toEvidence({
+      ...liveRun,
+      appLog,
+      exchanges: [
+        {
+          ...liveExchange,
+          response: {
+            body: "",
+            headers: {
+              "set-cookie":
+                "language=id; Max-Age=1; Path=/; SameSite=Lax; HttpOnly",
+            },
+            status: 200,
+          },
+        },
+      ],
+    });
+
+    expect(evidence.appLog).toStrictEqual(appLog);
+    expect(evidence.exchanges[0]?.response?.headers).toStrictEqual({
+      "set-cookie": "[redacted]",
+    });
+  });
+
+  it("should redact each value below a secret name in a Wide Event", () => {
+    const wideEvents = [
+      {
+        authorization: { scheme: "Basic" },
+        cookies: ["a", "b"],
+        sessionPin: 4711,
+        tokenPresent: true,
+        user: { password: null, secrets: [{ name: "x" }] },
+      },
+    ];
+
+    const evidence = toEvidence({
+      ...liveRun,
+      exchanges: [{ ...liveExchange, wideEvents }],
+      otherWideEvents: wideEvents,
+    });
+
+    const redacted = [
+      {
+        authorization: "[redacted]",
+        cookies: "[redacted]",
+        sessionPin: "[redacted]",
+        tokenPresent: true,
+        user: { password: null, secrets: "[redacted]" },
+      },
+    ];
+
+    expect(evidence.exchanges[0]?.wideEvents).toStrictEqual(redacted);
+    expect(evidence.otherWideEvents).toStrictEqual(redacted);
+  });
+
   it("should keep only the start of a long text, after it removes the secrets", () => {
     const secret = "s3ss10n-value";
     const long = `${"x".repeat(3995)}${secret}${"y".repeat(5000)}`;
@@ -452,6 +600,37 @@ describe(toEvidence, () => {
     });
 
     expect(evidence.exchanges[0]?.response?.headers).toStrictEqual(headers);
+  });
+
+  it("should always redact a secret header value, however short it is", () => {
+    const secretValue = fc
+      .array(fc.constantFrom("Q", "Z", "7", "_", "-", "."), { minLength: 1 })
+      .map((characters) => characters.join(""));
+
+    fc.assert(
+      fc.property(secretValue, (value) => {
+        const evidence = toEvidence({
+          ...liveRun,
+          appLog: [`log ${value}`],
+          exchanges: [
+            {
+              ...liveExchange,
+              request: {
+                headers: { authorization: `Bearer ${value}` },
+                method: "GET",
+                path: "/health/live",
+              },
+              response: { body: [value], headers: {}, status: 200 },
+            },
+          ],
+        });
+
+        expect(evidence.appLog).toStrictEqual(["log [redacted]"]);
+        expect(evidence.exchanges[0]?.response?.body).toStrictEqual([
+          "[redacted]",
+        ]);
+      })
+    );
   });
 
   it("should never contain a secret header value", () => {

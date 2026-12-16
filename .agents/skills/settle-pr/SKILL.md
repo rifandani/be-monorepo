@@ -125,39 +125,44 @@ Resolve **apply** and **partial** only after the fix is on the PR (pushed, or us
 
 Turn what the PR taught into a **guard**, not a paragraph the next PR must remember. Layers, routing, and collision handling: [`LESSONS.md`](LESSONS.md).
 
-Walk every **apply**, **partial**, and undocumented **reject**. Put each through the **prevention test** — *would the code have been written differently if this rule had been enforced?* No makes it an implementation detail, and detail is dropped. Yes makes it a lesson, which lands on the first layer that can catch it:
+Walk every **apply**, **partial**, and undocumented **reject**. Put each through the **prevention test** — *would the code have been written differently if this rule had been enforced?* No makes it an implementation detail, and detail is dropped. Yes makes it a lesson.
 
-1. An existing oxlint or oxfmt rule, switched on or scoped.
-2. A custom oxlint rule for single-file syntax no shipped rule names.
-3. A fallow policy for boundaries, banned calls, duplication, complexity, or dead code.
-4. Prose in `AGENTS.md` or a doc it links — only when no checker can see the intent.
+For each lesson, first find the **source example**: the code, test or doc in this repo that the flagged code copied. Search for the flagged pattern outside the PR diff. Delete the example, or change its API so that the mistake cannot be written. When that leaves no way to repeat the mistake, the lesson ends there. Otherwise it also lands on the first layer that can catch it:
 
-Read the target config and reconcile against what is already there — enable or sharpen in place; never duplicate a rule that already covers it.
+1. Lint: an existing oxlint or oxfmt rule, switched on or scoped; then a custom oxlint rule for single-file syntax no shipped rule names; then a fallow policy for boundaries, banned calls, duplication, complexity, or dead code.
+2. A `verify` case in `scripts/verify/surfaces.ts`, for behaviour of the running `effect` app that no static check can see.
+3. Prose in `AGENTS.md` or a doc it links — only when no checker can see the intent.
+
+Read the target and reconcile against what is already there — enable or sharpen in place; never duplicate a rule that already covers it.
 
 Then present all candidates at once for approval, each as layer, target file, and the exact change:
 
 ```
-4 lessons from 9 threads
+5 lessons from 9 threads
+
+source example
+1. `src/server/cors.ts` — delete `isPath(url, path)`, the string comparison
+   that the flagged middleware copied; `matchesPath` is the one matcher left.
 
 oxlint rule (existing)
-1. `oxlint.config.ts` — `unicorn/no-array-reduce` from `off` to `error`;
+2. `oxlint.config.ts` — `unicorn/no-array-reduce` from `off` to `error`;
    the bot flagged the reduce.
-
-oxlint rule (custom)
-2. `tools/lint/local.ts` — `local/no-date-now`: the bot flagged
-   `Date.now()` outside `core/clock`.
 
 fallow policy
 3. `.fallowrc.json`, `boundaries` — `features/*` may import `core/*` and
    `shared/*`, never another feature.
 
+verify case
+4. `scripts/verify/surfaces.ts`, `chain` — `Accept-Language: fr, id;q=0` sets
+   no language cookie.
+
 prose
-4. `apps/web/docs/rendering.md` — "A route loader returns data; it does not redirect."
+5. `apps/web/docs/rendering.md` — "A route loader returns data; it does not redirect."
 ```
 
 Write only what the user approves, then prove each executable guard: it reports on the pattern from its thread, and the repo's checks stay green.
 
-**Done when:** every qualifying settlement has been through the prevention test, every guard is written and fires on the pattern that motivated it, every prose rule is written or explicitly declined, and no lesson contradicts a rule left standing.
+**Done when:** every lesson names its source example or says that the search found none, every approved example is deleted or changed, every qualifying settlement has been through the prevention test, every guard is written and fires on the pattern that motivated it, every prose rule is written or explicitly declined, and no lesson contradicts a rule left standing.
 
 ## 7. Report
 
