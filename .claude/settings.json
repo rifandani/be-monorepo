@@ -76,7 +76,13 @@
       "Read(.env)",
       "Read(.env.*)",
       "Read(**/secrets/*)",
-      "Read(**/*credential*)",
+      "Read(**/.credentials*)",
+      "Read(**/*credentials)",
+      "Read(**/*credentials.json)",
+      "Read(**/*credentials.yml)",
+      "Read(**/*credentials.yaml)",
+      "Read(**/*credentials.toml)",
+      "Read(**/*credentials.csv)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Bash(git reset --hard*)",
@@ -120,6 +126,15 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/block-git-hook-bypass.ts\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/guard-vendored-source.ts\""
           }
         ]
       }

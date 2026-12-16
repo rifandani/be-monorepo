@@ -4,44 +4,26 @@ import type { HttpServerRequest } from "effect/http";
 import { HttpMiddleware } from "effect/http";
 
 import { LIVE_PATH, READY_PATH, STARTUP_PATH } from "#features/health/api.ts";
-import { pathOf } from "#server/probes.ts";
 
-import { isUntracedProbe, tracerDisabledForProbes } from "./probes.ts";
+import { matchesUntracedProbe, tracerDisabledForProbes } from "./probes.ts";
 
-describe(pathOf, () => {
-  it("returns a bare path unchanged", () => {
-    assert.strictEqual(pathOf("/health/live"), "/health/live");
-  });
-
-  it("drops a query string", () => {
-    assert.strictEqual(pathOf("/health/live?verbose=1"), "/health/live");
-  });
-
-  it("drops a fragment", () => {
-    assert.strictEqual(pathOf("/health/live#anchor"), "/health/live");
-  });
-
-  it("drops both, whichever comes first", () => {
-    assert.strictEqual(pathOf("/health/live#a?b=1"), "/health/live");
-  });
-
-  it("returns an empty path for a url that is only a query", () => {
-    assert.strictEqual(pathOf("?lang=id"), "");
-  });
-});
-
-describe(isUntracedProbe, () => {
+describe(matchesUntracedProbe, () => {
   it("drops the span for the startup and liveness probes", () => {
-    assert.isTrue(isUntracedProbe(STARTUP_PATH));
-    assert.isTrue(isUntracedProbe(LIVE_PATH));
+    assert.isTrue(matchesUntracedProbe(STARTUP_PATH));
+    assert.isTrue(matchesUntracedProbe(LIVE_PATH));
+  });
+
+  it("drops the span for each form of the path that the router accepts", () => {
+    assert.isTrue(matchesUntracedProbe(`${LIVE_PATH}/?verbose=1`));
+    assert.isTrue(matchesUntracedProbe(LIVE_PATH.toUpperCase()));
   });
 
   it("keeps the span for the readiness probe", () => {
-    assert.isFalse(isUntracedProbe(READY_PATH));
+    assert.isFalse(matchesUntracedProbe(READY_PATH));
   });
 
   it("keeps the span for everything else", () => {
-    assert.isFalse(isUntracedProbe("/openapi"));
+    assert.isFalse(matchesUntracedProbe("/openapi"));
   });
 });
 

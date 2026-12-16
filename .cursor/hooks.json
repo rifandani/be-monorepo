@@ -7,6 +7,12 @@
         "failClosed": true
       }
     ],
+    "preToolUse": [
+      {
+        "matcher": "Write|Delete",
+        "command": "node scripts/hooks/guard-vendored-source.ts"
+      }
+    ],
     "postToolUse": [
       {
         "matcher": "Write",

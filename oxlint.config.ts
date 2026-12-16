@@ -116,6 +116,7 @@ export default defineConfig({
         ],
       },
     ],
+    "io-boundary/no-request-url-comparison": "error",
     "io-boundary/require-query-limit": "error",
     "io-boundary/validated-http-response": "error",
     "no-restricted-imports": [

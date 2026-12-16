@@ -30,7 +30,7 @@ export const cors = (matchesMcp: RouteMatch) =>
       return HttpRouter.middleware(
         (effect) =>
           Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-            matchesMcp(request.method, request.url) ? mcp(effect) : http(effect)
+            matchesMcp(request.url) ? mcp(effect) : http(effect)
           ),
         { global: true }
       );

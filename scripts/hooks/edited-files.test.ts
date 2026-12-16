@@ -29,6 +29,19 @@ describe(editedFiles, () => {
     }
   );
 
+  it("should read the notebook of a Claude Code NotebookEdit call", () => {
+    const result = editedFiles(
+      JSON.stringify({
+        cwd: "/repo",
+        hook_event_name: "PreToolUse",
+        tool_input: { new_source: "x", notebook_path: "/repo/a.ipynb" },
+        tool_name: "NotebookEdit",
+      })
+    );
+
+    expect(result).toStrictEqual(["/repo/a.ipynb"]);
+  });
+
   it("should read the file of a Cursor Write call", () => {
     const result = editedFiles(
       JSON.stringify({
