@@ -1,12 +1,17 @@
-import { Cause, Config, Effect, Redacted, Schema } from "effect";
+import { Cause, Config, Effect, Option, Redacted, Schema } from "effect";
 import type { Array as Arr } from "effect";
 
 import { OtlpHeaders } from "./otlp-headers.ts";
 
 export const APP_TITLE = Config.NonEmptyString("APP_TITLE");
 
-export const APP_URL = Config.URL("PORTLESS_URL").pipe(
-  Config.orElse(() => Config.URL("APP_URL"))
+export const APP_URL = Config.option(Config.URL("PORTLESS_URL")).pipe(
+  Config.flatMap(
+    Option.match({
+      onNone: () => Config.URL("APP_URL"),
+      onSome: Config.succeed,
+    })
+  )
 );
 
 export const PORT = Config.Port("PORT").pipe(Config.withDefault(3000));

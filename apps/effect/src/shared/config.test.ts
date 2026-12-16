@@ -5,6 +5,7 @@ import { Cause, Config, ConfigProvider, Effect, Exit, Redacted } from "effect";
 
 import * as settings from "./config.ts";
 import {
+  APP_URL,
   MAX_IN_FLIGHT_PROBES,
   MAX_IN_FLIGHT_REQUESTS,
   OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -83,6 +84,49 @@ describe(readAll, () => {
         MAX_IN_FLIGHT_PROBES: 4,
         MAX_IN_FLIGHT_REQUESTS: 256,
       });
+    })
+  );
+});
+
+describe("the app URL", () => {
+  it.effect("should read PORTLESS_URL before APP_URL", () =>
+    Effect.gen(function* portless() {
+      const { url } = yield* readAll({ url: APP_URL }).pipe(
+        withEnv({
+          APP_URL: "https://app.localhost",
+          PORTLESS_URL: "https://portless.localhost",
+        })
+      );
+
+      assert.strictEqual(url.origin, "https://portless.localhost");
+    })
+  );
+
+  it.effect("should read APP_URL when PORTLESS_URL is absent", () =>
+    Effect.gen(function* fallback() {
+      const { url } = yield* readAll({ url: APP_URL }).pipe(
+        withEnv({ APP_URL: "https://app.localhost" })
+      );
+
+      assert.strictEqual(url.origin, "https://app.localhost");
+    })
+  );
+
+  it.effect("should name an invalid PORTLESS_URL", () =>
+    Effect.gen(function* invalid() {
+      const exit = yield* Effect.exit(
+        readAll({ url: APP_URL }).pipe(
+          withEnv({
+            APP_URL: "https://app.localhost",
+            PORTLESS_URL: "not a url",
+          })
+        )
+      );
+
+      const messages = failureMessages(exit);
+
+      assert.lengthOf(messages, 1);
+      assert.include(messages[0], "PORTLESS_URL");
     })
   );
 });
