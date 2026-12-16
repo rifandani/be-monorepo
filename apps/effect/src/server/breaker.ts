@@ -13,11 +13,31 @@ import {
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
 import { failureClass } from "./error.ts";
+import { OUTBOUND_TIMEOUT, withOutboundTimeout } from "./timeout.ts";
+import type { OutcomeUnknown } from "./timeout.ts";
 
-export interface BreakerPolicy {
+export interface PolicyValues {
   readonly threshold: number;
   readonly cooldownMillis: number;
 }
+
+const Threshold = Schema.Int.check(Schema.isGreaterThan(1)).pipe(
+  Schema.brand("Threshold")
+);
+
+const Cooldown = Schema.Int.check(
+  Schema.isGreaterThan(Duration.toMillis(OUTBOUND_TIMEOUT))
+).pipe(Schema.brand("Cooldown"));
+
+const BreakerPolicy = Schema.Struct({
+  cooldownMillis: Cooldown,
+  threshold: Threshold,
+}).pipe(Schema.brand("BreakerPolicy"));
+
+export type BreakerPolicy = typeof BreakerPolicy.Type;
+
+export const makeBreakerPolicy: (values: PolicyValues) => BreakerPolicy =
+  Schema.decodeSync(BreakerPolicy);
 
 export type BreakerState = Data.TaggedEnum<{
   Closed: { readonly failures: number };
@@ -43,7 +63,7 @@ type Decision =
       readonly retryAfterMillis: number;
     };
 
-const openUntil = (now: number, policy: BreakerPolicy): BreakerState =>
+const openUntil = (now: number, policy: PolicyValues): BreakerState =>
   BreakerState.Open({ until: now + policy.cooldownMillis });
 
 export const admit = (state: BreakerState, now: number): Decision =>
@@ -64,7 +84,7 @@ const settleCall = (
   state: BreakerState,
   outcome: Outcome,
   now: number,
-  policy: BreakerPolicy
+  policy: PolicyValues
 ): BreakerState =>
   BreakerState.$match(state, {
     Closed: ({ failures }): BreakerState => {
@@ -87,7 +107,7 @@ const settleCall = (
 const settleProbe = (
   outcome: Outcome,
   now: number,
-  policy: BreakerPolicy
+  policy: PolicyValues
 ): BreakerState => {
   if (outcome === "interrupted") {
     return BreakerState.Open({ until: now });
@@ -101,7 +121,7 @@ export const settle = (
   ticket: Ticket,
   outcome: Outcome,
   now: number,
-  policy: BreakerPolicy
+  policy: PolicyValues
 ): BreakerState =>
   ticket === "probe"
     ? settleProbe(outcome, now, policy)
@@ -114,10 +134,10 @@ export const statusAt = (state: BreakerState, now: number): BreakerStatus =>
     Open: ({ until }): BreakerStatus => (now < until ? "open" : "half-open"),
   });
 
-export const BREAKER_POLICY: BreakerPolicy = {
+export const BREAKER_POLICY = makeBreakerPolicy({
   cooldownMillis: Duration.toMillis(Duration.seconds(30)),
   threshold: 5,
-};
+});
 
 const SERVICE_UNAVAILABLE_STATUS = 503;
 
@@ -182,8 +202,9 @@ interface BreakerCheck {
 interface Breaker {
   readonly dependency: string;
   readonly protect: <A, E, R>(
+    operation: string,
     call: Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E | CircuitOpen, R>;
+  ) => Effect.Effect<A, E | CircuitOpen | OutcomeUnknown, R>;
   readonly status: Effect.Effect<BreakerStatus>;
   readonly readiness: BreakerCheck;
 }
@@ -225,8 +246,9 @@ export const makeBreaker = Effect.fn("makeBreaker")(function* makeBreaker(
     );
 
   const protect = <A, E, R>(
+    operation: string,
     call: Effect.Effect<A, E, R>
-  ): Effect.Effect<A, E | CircuitOpen, R> =>
+  ): Effect.Effect<A, E | CircuitOpen | OutcomeUnknown, R> =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* guarded() {
         const now = yield* Clock.currentTimeMillis;
@@ -246,7 +268,7 @@ export const makeBreaker = Effect.fn("makeBreaker")(function* makeBreaker(
 
         const { ticket } = decision;
 
-        return yield* restore(call).pipe(
+        return yield* restore(withOutboundTimeout(operation)(call)).pipe(
           Effect.onExit((exit) => release(ticket, outcomeOf(exit)))
         );
       })
