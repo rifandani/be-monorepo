@@ -49,7 +49,7 @@ Name the failure before you select the check. The rungs go from the cheapest and
 2. **Types**: wiring, required services and contract drift (`tsc` through `bun lint`, Freerange).
 3. **Pure unit and property tests.**
 4. **Route tests**, and the model test in `apps/hono/tests/auth-flow.test.ts`.
-5. **Runtime integration**: a running app on a real socket (the `packages/load` smoke profile, ZAP).
+5. **Runtime integration**: a running app on a real socket (`bun verify:effect`, the `packages/load` profiles, ZAP).
 6. **Deployed checks**: the same tools against a deployed URL.
 
 **Use the lowest rung that can find the failure.** A lint rule fails on each file in the editor. A test fails only for the inputs that someone wrote. Go up a rung only when the rung below cannot see the failure. [`docs/testing.md`](../testing.md) gives the command and the CI job of each rung. Mutation testing is not a rung: it checks the tests, and it gates nothing ([ADR-0002](./0002-mutation-testing-is-advisory.md)).
