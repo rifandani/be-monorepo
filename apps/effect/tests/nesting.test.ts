@@ -1,17 +1,14 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, Layer } from "effect";
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { Duration, Effect, Layer } from "effect";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { appWith } from "#app/http.ts";
 import { SECURE_HEADERS } from "#server/secure-headers.ts";
 import { timeoutFor } from "#server/timeout.ts";
 
-const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
-const FOREIGN_ORIGIN = "https://not-this-app.example";
+import { ALLOWED_ORIGIN, testApp } from "./test-app.ts";
 
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({ APP_URL: `${ALLOWED_ORIGIN}/` })
-);
+const FOREIGN_ORIGIN = "https://not-this-app.example";
 
 const TIMEOUT = Duration.millis(500);
 
@@ -21,11 +18,8 @@ const slow = HttpRouter.add(
   Effect.as(Effect.sleep(Duration.minutes(1)), HttpServerResponse.text("done"))
 );
 
-const { dispose, handler } = HttpRouter.toWebHandler(
-  Layer.mergeAll(appWith({ timeout: timeoutFor(TIMEOUT) }), slow).pipe(
-    Layer.provide([HttpServer.layerServices, configProvider])
-  ),
-  { disableLogger: true }
+const { dispose, handler } = testApp(
+  Layer.mergeAll(appWith({ timeout: timeoutFor(TIMEOUT) }), slow)
 );
 
 const COLUMNS = [
@@ -60,7 +54,7 @@ const ROWS: readonly Row[] = [
       method: "OPTIONS",
     }),
     status: 204,
-    why: "answered by cors, the fifth entry",
+    why: "answered by cors, outside timing and language",
   },
   {
     carries: [
@@ -76,7 +70,7 @@ const ROWS: readonly Row[] = [
       method: "POST",
     }),
     status: 403,
-    why: "answered by csrf, the innermost middleware",
+    why: "answered by csrf, inside every middleware that sets a header",
   },
   {
     carries: [
@@ -90,7 +84,7 @@ const ROWS: readonly Row[] = [
       headers: { origin: ALLOWED_ORIGIN },
     }),
     status: 504,
-    why: "answered by timeout, the seventh entry",
+    why: "answered by timeout, outside language",
   },
   {
     carries: [

@@ -1,6 +1,5 @@
 import { afterAll, assert, beforeEach, describe, it } from "@effect/vitest";
 import {
-  ConfigProvider,
   Duration,
   Effect,
   Layer,
@@ -25,11 +24,7 @@ import {
 } from "#server/metrics.ts";
 import { timeoutFor } from "#server/timeout.ts";
 
-const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
-
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({ APP_URL: `${ALLOWED_ORIGIN}/` })
-);
+import { testApp, testConfig } from "./test-app.ts";
 
 const registry = Metric.MetricRegistry.defaultValue();
 
@@ -64,12 +59,9 @@ const collectors = Layer.mergeAll(
 );
 
 const build = (extra: Layer.Layer<never>) =>
-  HttpRouter.toWebHandler(
-    app.pipe(
-      Layer.provideMerge(Layer.mergeAll(collectors, extra)),
-      Layer.provide([HttpServer.layerServices, configProvider])
-    )
-  );
+  testApp(app.pipe(Layer.provideMerge(Layer.mergeAll(collectors, extra))), {
+    disableLogger: false,
+  });
 
 const served = build(tracerDisabledForProbes);
 
@@ -112,7 +104,7 @@ const activeCount = inRegistry(Metric.value(activeRequests)).pipe(
 const heldEntered = Promise.withResolvers<boolean>();
 const heldRelease = Promise.withResolvers<boolean>();
 
-const golden = HttpRouter.toWebHandler(
+const golden = testApp(
   Layer.mergeAll(
     appWith({ timeout: timeoutFor(Duration.millis(10)) }),
     HttpRouter.add(
@@ -134,11 +126,7 @@ const golden = HttpRouter.toWebHandler(
       })
     ),
     HttpRouter.add("GET", "/defect", Effect.die("boom"))
-  ).pipe(
-    Layer.provideMerge(collectors),
-    Layer.provide([HttpServer.layerServices, configProvider])
-  ),
-  { disableLogger: true }
+  ).pipe(Layer.provideMerge(collectors))
 );
 
 const fetchGolden = (path: string) =>
@@ -355,7 +343,7 @@ describe("the global middleware", () => {
           Layer.build(
             app.pipe(
               Layer.provideMerge(counting),
-              Layer.provide([HttpServer.layerServices, configProvider])
+              Layer.provide([HttpServer.layerServices, testConfig()])
             )
           )
         );
@@ -380,21 +368,9 @@ describe("the global middleware", () => {
       })
     );
 
-    const full = HttpRouter.toWebHandler(
-      Layer.mergeAll(app, held).pipe(
-        Layer.provide([
-          HttpServer.layerServices,
-          ConfigProvider.layer(
-            ConfigProvider.fromEnvRecord({
-              APP_URL: `${ALLOWED_ORIGIN}/`,
-              MAX_IN_FLIGHT_PROBES: "1",
-              MAX_IN_FLIGHT_REQUESTS: "1",
-            })
-          ),
-        ])
-      ),
-      { disableLogger: true }
-    );
+    const full = testApp(Layer.mergeAll(app, held), {
+      env: { MAX_IN_FLIGHT_PROBES: "1", MAX_IN_FLIGHT_REQUESTS: "1" },
+    });
 
     const send = async (path: string) =>
       full.handler(new Request(`http://localhost${path}`));

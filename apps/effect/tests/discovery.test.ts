@@ -1,9 +1,6 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Layer } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
 
 import { DISCOVERY_LINKS } from "#app/discovery.ts";
-import { app } from "#app/http.ts";
 import { MCP_PATH } from "#app/paths.ts";
 import {
   API_CATALOG_PATH,
@@ -14,19 +11,9 @@ import {
 import { DISCOVERY_CACHE_CONTROL } from "#features/discovery/documents.ts";
 import { PROBES } from "#features/health/api.ts";
 
-const APP_ORIGIN = "https://effect.be-monorepo.localhost";
+import { ALLOWED_ORIGIN, testApp } from "./test-app.ts";
 
-const { dispose, handler } = HttpRouter.toWebHandler(
-  app.pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({ APP_URL: `${APP_ORIGIN}/` })
-      ),
-    ])
-  ),
-  { disableLogger: true }
-);
+const { dispose, handler } = testApp();
 
 describe("agent discovery routes", () => {
   afterAll(async () => dispose());
@@ -39,14 +26,14 @@ describe("agent discovery routes", () => {
     assert.strictEqual(response.headers.get("content-type"), "text/markdown");
 
     for (const probe of Object.values(PROBES)) {
-      assert.include(text, `](${APP_ORIGIN}${probe.path})`);
+      assert.include(text, `](${ALLOWED_ORIGIN}${probe.path})`);
     }
   });
 
   it("should link to the MCP endpoint in the agent guide", async () => {
     const response = await get(LLMS_PATH);
 
-    assert.include(await response.text(), `](${APP_ORIGIN}${MCP_PATH})`);
+    assert.include(await response.text(), `](${ALLOWED_ORIGIN}${MCP_PATH})`);
   });
 
   it("should serve the crawl rules with a Content Signal", async () => {
@@ -64,7 +51,7 @@ describe("agent discovery routes", () => {
     };
 
     assert.strictEqual(response.headers.get("content-type"), LINKSET);
-    assert.strictEqual(body.linkset[0]?.anchor, `${APP_ORIGIN}/`);
+    assert.strictEqual(body.linkset[0]?.anchor, `${ALLOWED_ORIGIN}/`);
   });
 
   it("should answer HEAD on the API catalog, as RFC 9727 asks", async () => {

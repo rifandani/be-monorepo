@@ -6,8 +6,8 @@ import {
   describe,
   it,
 } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { Duration, Effect, Layer, Schema } from "effect";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import type { WideEvent } from "evlog";
 import { initLoggerLayer } from "evlog/effect";
 
@@ -15,10 +15,9 @@ import { app, appWith } from "#app/http.ts";
 import { MCP_PATH } from "#app/paths.ts";
 import { LIVE_PATH, READY_PATH, STARTUP_PATH } from "#features/health/api.ts";
 import { MCP_MAX_BODY } from "#server/mcp-body-limit.ts";
-import { ROUTER_CONFIG } from "#server/route-match.ts";
 import { timeoutFor } from "#server/timeout.ts";
 
-const ORIGIN = "https://effect.be-monorepo.localhost";
+import { ALLOWED_ORIGIN, testApp } from "./test-app.ts";
 
 const LIVE_VARIANTS = [
   "/health/live/",
@@ -31,28 +30,23 @@ const MCP_VARIANTS = ["/mcp/", "/MCP", "//mcp", "/m%63p"] as const;
 
 const events: WideEvent[] = [];
 
-const idle = HttpRouter.toWebHandler(
+const idle = testApp(
   app.pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({ APP_URL: `${ORIGIN}/` })
-      ),
+    Layer.provide(
       initLoggerLayer({
         drain: (context) => {
           events.push(context.event);
         },
         silent: true,
-      }),
-    ])
-  ),
-  { disableLogger: true, routerConfig: ROUTER_CONFIG }
+      })
+    )
+  )
 );
 
 const entered = Promise.withResolvers<boolean>();
 const release = Promise.withResolvers<boolean>();
 
-const full = HttpRouter.toWebHandler(
+const full = testApp(
   Layer.mergeAll(
     appWith({ timeout: timeoutFor(Duration.hours(1)) }),
     HttpRouter.add(
@@ -65,19 +59,8 @@ const full = HttpRouter.toWebHandler(
         return HttpServerResponse.text("done");
       })
     )
-  ).pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({
-          APP_URL: `${ORIGIN}/`,
-          MAX_IN_FLIGHT_PROBES: "1",
-          MAX_IN_FLIGHT_REQUESTS: "1",
-        })
-      ),
-    ])
   ),
-  { disableLogger: true, routerConfig: ROUTER_CONFIG }
+  { env: { MAX_IN_FLIGHT_PROBES: "1", MAX_IN_FLIGHT_REQUESTS: "1" } }
 );
 
 const get = async (path: string) =>
@@ -92,7 +75,7 @@ const preflight = async (path: string) =>
       headers: {
         "access-control-request-headers": "mcp-method",
         "access-control-request-method": "POST",
-        origin: ORIGIN,
+        origin: ALLOWED_ORIGIN,
       },
       method: "OPTIONS",
     })
@@ -102,7 +85,7 @@ const postTooLarge = async (path: string) =>
   idle.handler(
     new Request(`http://localhost${path}`, {
       body: " ".repeat(Number(MCP_MAX_BODY) + 1),
-      headers: { "content-type": "application/json", origin: ORIGIN },
+      headers: { "content-type": "application/json", origin: ALLOWED_ORIGIN },
       method: "POST",
     })
   );
