@@ -10,6 +10,7 @@ The app follows the default Bulletproof boundaries. See [ADR-0004](../../../docs
 - `src/server/` owns HTTP middleware and observability. It imports no feature code.
 - `src/shared/` owns common configuration and package metadata.
 - Test split (`vitest.config.ts`): `src/**` for pure modules, `tests/**` for endpoints.
+- `tests/test-app.ts` builds the composed app for a route test: `testApp()` with the test config and the Allowed Origin. Pass a layer or `env` to it only for the wiring that the test changes.
 
 ## Conventions
 
