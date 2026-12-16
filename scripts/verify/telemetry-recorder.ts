@@ -24,7 +24,9 @@ const sendToMaple = async ({ body, contentType, path }: TelemetryExport) => {
   const url = mapleUrlOf(path);
 
   if (url === undefined) {
-    console.warn(`verify: not an OTLP path, so Maple does not get it: ${path}`);
+    console.warn(
+      "verify: Maple does not get an export with a path that is not OTLP"
+    );
 
     return;
   }
