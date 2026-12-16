@@ -1,10 +1,8 @@
-import { once } from "node:events";
 import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { buffer } from "node:stream/consumers";
 
-import { Predicate } from "effect";
-
+import { listenOnFreePort } from "./free-port.ts";
 import { MAPLE_LOCAL, mapleUrlOf } from "./telemetry.ts";
 import type { TelemetryExport } from "./telemetry.ts";
 
@@ -41,19 +39,6 @@ const sendToMaple = async ({ body, contentType, path }: TelemetryExport) => {
   } catch (error) {
     console.warn(`verify: Maple did not take an export: ${String(error)}`);
   }
-};
-
-export const listenOnFreePort = async (server: Server): Promise<number> => {
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-
-  const address = server.address();
-
-  if (address === null || Predicate.isString(address)) {
-    throw new Error("the server has no port");
-  }
-
-  return address.port;
 };
 
 export const startTelemetryRecorder = async () => {
