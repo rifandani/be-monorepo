@@ -1,7 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
+
+import { deniedReads } from "./claude-settings.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 
@@ -27,13 +29,7 @@ const REAL_SECRET_FILES = [
   { file: "downloads/credentials.csv", rule: "**/*credentials.csv" },
 ] as const;
 
-const settings: {
-  readonly permissions: { readonly deny: readonly string[] };
-} = JSON.parse(readFileSync(new URL(".claude/settings.json", ROOT), "utf-8"));
-
-const readRules = settings.permissions.deny.flatMap(
-  (rule) => /^Read\((?<glob>.+)\)$/u.exec(rule)?.groups?.glob ?? []
-);
+const readRules = deniedReads();
 
 const gitignorePatternWithoutCase = (rule: string) => {
   const glob = rule
