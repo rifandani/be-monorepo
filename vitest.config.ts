@@ -27,6 +27,8 @@ export default defineConfig({
         "scripts/security/severity-band.ts",
         "scripts/spec/check-spec-core.ts",
         "scripts/spec/spec-files.ts",
+        "scripts/verify/telemetry.ts",
+        "scripts/verify/verify-core.ts",
       ],
       exclude: [
         "**/*.test.ts",

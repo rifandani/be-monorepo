@@ -48,6 +48,7 @@
     "check:all": "bun run check:boundaries && fallow --quiet",
     "check:docs": "bun scripts/docs/check-docs.ts",
     "check:spec": "bun scripts/spec/check-spec.ts",
+    "verify:effect": "bun scripts/verify/verify-effect.ts",
     "check:viz": "fallow viz --out .fallow/map.html",
     "check:fix": "fallow fix --yes --no-create-config",
     "test": "vitest run",

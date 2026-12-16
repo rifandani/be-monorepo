@@ -9,6 +9,7 @@ export default defineConfig({
       "policy/*.test.ts",
       "security/*.test.ts",
       "spec/*.test.ts",
+      "verify/*.test.ts",
     ],
     name: "scripts",
     setupFiles: ["./vitest.setup.ts"],
