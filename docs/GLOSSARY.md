@@ -10,6 +10,12 @@ How this repo tests and verifies its code, in all apps and packages. The testing
 
 **Module Boundary**: The place where a fake replaces an import. A fake at this place skips all that the replaced module does. _Avoid_: module mock (as the name of the place)
 
+### Runtime verification
+
+See [`testing.md`](./testing.md#verifyeffect).
+
+**Verify Surface**: One named part of the running `effect` app that `verify:effect` checks from outside: the Probes, the MCP Health Surface, discovery, the Middleware Chain or the CLI Health Command. The command, its code and its evidence call it only "surface", but it is not the surface of [ADR-0006](./adr/0006-one-capability-contract-feeds-http-cli-and-mcp.md), which is a projection of the contract. _Avoid_: surface (alone, in other text)
+
 ### Mutation testing
 
 **Mutation Scope**: The set of source files that mutation testing changes. See [ADR-0002](./adr/0002-mutation-testing-is-advisory.md). _Avoid_: mutate list, Stryker files
