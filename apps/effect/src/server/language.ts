@@ -10,6 +10,8 @@ const QUERY_PARAM = "lang";
 const COOKIE = "language";
 const HEADER = "accept-language";
 
+const ZERO_WEIGHT = /^0(?:\.0*)?$/u;
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
   maxAge: Duration.days(365),
@@ -50,26 +52,38 @@ export const normalizeLanguage = (
   return longest;
 };
 
-export const parseAcceptLanguage = (header: string): readonly string[] =>
-  header
-    .split(",")
-    .map((entry) => {
-      const [tag, ...parameters] = entry.split(";");
+export const parseAcceptLanguage = (header: string): readonly string[] => {
+  const entries = header.split(",").map((entry) => {
+    const [tag, ...parameters] = entry.split(";");
 
-      const quality = parameters
-        .map((parameter) => parameter.trim())
-        .find((parameter) => parameter.startsWith("q="))
-        ?.slice(2);
+    const quality = parameters
+      .map((parameter) => parameter.trim())
+      .find((parameter) => parameter.startsWith("q="))
+      ?.slice(2);
 
-      const parsed = quality === undefined ? 1 : Number(quality);
+    const parsed = quality === undefined ? 1 : Number(quality);
 
-      return {
-        quality: parsed >= 0 && parsed <= 1 ? parsed : 1,
-        tag: tag.trim(),
-      };
-    })
+    return {
+      quality: parsed >= 0 && parsed <= 1 ? parsed : 1,
+      refused: quality !== undefined && ZERO_WEIGHT.test(quality),
+      tag: tag.trim(),
+    };
+  });
+
+  const refusedTags = new Set<string | undefined>(
+    entries
+      .filter((entry) => entry.refused)
+      .map((entry) => entry.tag.toLowerCase())
+  );
+
+  return entries
+    .filter(
+      (entry) =>
+        !entry.refused && !refusedTags.has(normalizeLanguage(entry.tag))
+    )
     .toSorted((left, right) => right.quality - left.quality)
     .map((entry) => entry.tag);
+};
 
 export const detectLanguage = (sources: {
   readonly query: string | undefined;
