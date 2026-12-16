@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { Result } from "effect";
 import type { Schema } from "effect";
 
 import { startApp } from "./app-process.ts";
@@ -27,7 +28,6 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const REPORT_DIR = path.join(REPO_ROOT, ".verify-reports");
 const PARENT_POLL_MILLIS = 250;
 const TARGET_LIMIT_MILLIS = 10_000;
-const ANSWERED = "an answer";
 
 const selection = selectSurfaces(process.argv.slice(2), SURFACES);
 
@@ -70,9 +70,9 @@ const waitForStart = async (app: Awaited<ReturnType<typeof startApp>>) => {
   try {
     await app.waitUntilReady();
 
-    return "ready";
+    return Result.void;
   } catch (error) {
-    return String(error);
+    return Result.fail(String(error));
   }
 };
 
@@ -91,19 +91,30 @@ const askTarget = async (target: string) => {
 
     await response.body?.cancel();
 
-    return ANSWERED;
+    return Result.void;
   } catch (error) {
-    return `no answer from ${target}: ${String(error)}`;
+    return Result.fail(`no answer from ${target}: ${String(error)}`);
   }
 };
+
+const checkOutcome = (
+  name: string,
+  expected: string,
+  outcome: Result.Result<void, string>
+): Check =>
+  compare(
+    name,
+    expected,
+    Result.isSuccess(outcome) ? expected : outcome.failure
+  );
 
 const sendAll = async (
   surfaces: readonly Surface[],
   url: string,
   signal: AbortSignal,
   isSent: (verifyCase: RequestCase) => boolean
-) =>
-  Array.fromAsync(surfaces, async (surface) =>
+) => {
+  const sent = await Array.fromAsync(surfaces, async (surface) =>
     Promise.all(
       (surface.requests?.(url) ?? [])
         .filter(isSent)
@@ -114,6 +125,30 @@ const sendAll = async (
         }))
     )
   );
+
+  return sent.flat();
+};
+
+type Telemetry = Pick<Exchange, "hasSpan" | "wideEvents">;
+
+const NO_TELEMETRY: Telemetry = { hasSpan: null, wideEvents: null };
+
+const judgeAnswers = (
+  answers: Awaited<ReturnType<typeof sendAll>>,
+  telemetryOf: (traceId: string) => Telemetry
+) =>
+  answers.map(({ answer, surface, verifyCase }) => {
+    const exchange: Exchange = {
+      surface: surface.name,
+      ...answer,
+      ...telemetryOf(answer.traceId),
+    };
+
+    return {
+      checks: inSurface(surface, judgeCase(verifyCase, exchange)),
+      exchange,
+    };
+  });
 
 type RequestRun = Pick<
   Run,
@@ -140,35 +175,21 @@ const verifyTarget = async (
   surfaces: readonly Surface[],
   target: string
 ): Promise<RequestRun> => {
-  const answer = await askTarget(target);
+  const contact = await askTarget(target);
 
-  const sent = await sendAll(
-    answer === ANSWERED ? surfaces : [],
+  const answers = await sendAll(
+    Result.isSuccess(contact) ? surfaces : [],
     target,
     interruption.signal,
     isReadOnly
   );
 
-  const judged = sent
-    .flat()
-    .map(({ answer: sentAnswer, surface, verifyCase }) => {
-      const exchange: Exchange = {
-        surface: surface.name,
-        ...sentAnswer,
-        hasSpan: null,
-        wideEvents: null,
-      };
-
-      return {
-        checks: inSurface(surface, judgeCase(verifyCase, exchange)),
-        exchange,
-      };
-    });
+  const judged = judgeAnswers(answers, () => NO_TELEMETRY);
 
   return {
     ...NO_REQUESTS,
     checks: [
-      compare("target", ANSWERED, answer),
+      checkOutcome("target", "an answer", contact),
       ...judged.flatMap((result) => result.checks),
     ],
     exchanges: judged.map((result) => result.exchange),
@@ -185,35 +206,22 @@ const verifyRequests = async (
 
   const start = await waitForStart(app);
 
-  const sent = await sendAll(
-    start === "ready" ? surfaces : [],
+  const answers = await sendAll(
+    Result.isSuccess(start) ? surfaces : [],
     app.url,
     signal,
     () => true
   );
-
-  const answers = sent.flat();
 
   const stop = await app.stop();
   const wideEvents = readWideEvents(recorder.exports);
 
   await recorder.close();
 
-  const judged = answers.map(({ answer, surface, verifyCase }) => {
-    const exchange: Exchange = {
-      surface: surface.name,
-      ...answer,
-      hasSpan: hasSpan(recorder.exports, answer.traceId),
-      wideEvents: wideEvents.events.filter(
-        (event) => event.traceId === answer.traceId
-      ),
-    };
-
-    return {
-      checks: inSurface(surface, judgeCase(verifyCase, exchange)),
-      exchange,
-    };
-  });
+  const judged = judgeAnswers(answers, (traceId) => ({
+    hasSpan: hasSpan(recorder.exports, traceId),
+    wideEvents: wideEvents.events.filter((event) => event.traceId === traceId),
+  }));
 
   const traceIds = new Set<Schema.Json | undefined>(
     answers.map(({ answer }) => answer.traceId)
@@ -224,7 +232,7 @@ const verifyRequests = async (
   );
 
   const checks = [
-    compare("app start", "ready", start),
+    checkOutcome("app start", "ready", start),
     ...judged.flatMap((result) => result.checks),
     compare("Wide Event exports with an error", [], wideEvents.failures),
     compare("Wide Events of no request", 0, otherWideEvents.length),
