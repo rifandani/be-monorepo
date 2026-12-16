@@ -129,8 +129,8 @@
         "matcher": "Write|Edit",
         "hooks": [
           {
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bun lint:fix 2>&1 | tail -50 >&2; status=${PIPESTATUS[0]}; if [ \"$status\" -ne 0 ]; then exit 2; fi'",
-            "type": "command"
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/lint-edited-files.ts\""
           }
         ]
       }
