@@ -5,6 +5,7 @@ import { OtlpSerialization } from "effect/observability";
 import { loggerLayer } from "evlog/effect";
 
 import { observability, wideEventExport } from "#server/observability.ts";
+import { ROUTER_CONFIG } from "#server/route-match.ts";
 import { APP_TITLE, APP_URL, readAll } from "#shared/config.ts";
 
 import { app } from "./http.ts";
@@ -18,7 +19,10 @@ const banner = Effect.gen(function* banner() {
 
 export const main = <A, E, R>(platform: LayerType.Layer<A, E, R>) =>
   Layer.provide(
-    HttpRouter.serve(app, { disableLogger: true }).pipe(
+    HttpRouter.serve(app, {
+      disableLogger: true,
+      routerConfig: ROUTER_CONFIG,
+    }).pipe(
       Layer.provide(platform),
       Layer.provide(tracerDisabledForProbes),
       Layer.merge(Layer.effectDiscard(banner))

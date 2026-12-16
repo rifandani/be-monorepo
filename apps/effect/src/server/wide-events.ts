@@ -10,7 +10,7 @@ import {
 import { NODE_ENV } from "#shared/config.ts";
 import { SERVICE_NAME, SERVICE_VERSION } from "#shared/metadata.ts";
 
-import { pathOf } from "./probes.ts";
+import type { RouteMatch } from "./route-match.ts";
 
 const FAILED_STATUS = 400;
 const SLOW_MILLIS = 2000;
@@ -42,13 +42,13 @@ const enrich = (context: EnrichContext) => {
   }
 };
 
-export const makeWideEvents = (isSilentPath: (path: string) => boolean) => {
+export const makeWideEvents = (isSilent: RouteMatch) => {
   const wideEvent = evlog({ enrich });
 
   return HttpRouter.middleware(
     (httpEffect) =>
       Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-        isSilentPath(pathOf(request.url)) ? httpEffect : wideEvent(httpEffect)
+        isSilent(request.url) ? httpEffect : wideEvent(httpEffect)
       ),
     { global: true }
   );

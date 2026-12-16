@@ -15,6 +15,7 @@ import { app, appWith } from "#app/http.ts";
 import { MCP_PATH } from "#app/paths.ts";
 import { LIVE_PATH, READY_PATH, STARTUP_PATH } from "#features/health/api.ts";
 import { MCP_MAX_BODY } from "#server/mcp-body-limit.ts";
+import { ROUTER_CONFIG } from "#server/route-match.ts";
 import { timeoutFor } from "#server/timeout.ts";
 
 const ORIGIN = "https://effect.be-monorepo.localhost";
@@ -45,7 +46,7 @@ const idle = HttpRouter.toWebHandler(
       }),
     ])
   ),
-  { disableLogger: true }
+  { disableLogger: true, routerConfig: ROUTER_CONFIG }
 );
 
 const entered = Promise.withResolvers<boolean>();
@@ -76,7 +77,7 @@ const full = HttpRouter.toWebHandler(
       ),
     ])
   ),
-  { disableLogger: true }
+  { disableLogger: true, routerConfig: ROUTER_CONFIG }
 );
 
 const get = async (path: string) =>
