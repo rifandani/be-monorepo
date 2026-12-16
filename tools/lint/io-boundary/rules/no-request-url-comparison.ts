@@ -41,6 +41,21 @@ const isFrom = (
   node !== undefined &&
   matchesImport(imported(source, node), EFFECT_HTTP, name);
 
+const isPipedFromRequest = (
+  source: SourceCode,
+  call: ESTree.CallExpression
+) => {
+  const pipe = call.parent;
+
+  return (
+    pipe.type === "CallExpression" &&
+    pipe.arguments[0] === call &&
+    pipe.callee.type === "MemberExpression" &&
+    memberName(pipe.callee) === "pipe" &&
+    isFrom(source, pipe.callee.object, REQUEST_SERVICE)
+  );
+};
+
 const receivesRequest = (source: SourceCode, callback: ESTree.Node) => {
   const call = callback.parent;
 
@@ -48,22 +63,13 @@ const receivesRequest = (source: SourceCode, callback: ESTree.Node) => {
     return false;
   }
 
-  if (isFrom(source, call.arguments[0], REQUEST_SERVICE)) {
-    return true;
-  }
-
   if (call.callee.type === "CallExpression") {
     return isFrom(source, call.callee.arguments[0], TRACER_PREDICATE);
   }
 
-  const pipe = call.parent;
-
   return (
-    pipe?.type === "CallExpression" &&
-    pipe.arguments[0] === call &&
-    pipe.callee.type === "MemberExpression" &&
-    memberName(pipe.callee) === "pipe" &&
-    isFrom(source, pipe.callee.object, REQUEST_SERVICE)
+    isFrom(source, call.arguments[0], REQUEST_SERVICE) ||
+    isPipedFromRequest(source, call)
   );
 };
 
