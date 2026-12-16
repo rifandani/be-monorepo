@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasSpan, readWideEvents } from "./telemetry.ts";
+import { hasSpan, mapleUrlOf, readWideEvents } from "./telemetry.ts";
 import type { TelemetryExport } from "./telemetry.ts";
 
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -96,5 +96,23 @@ describe(hasSpan, () => {
 
   it("should not take a log with the trace ID for a span", () => {
     expect(hasSpan([protobuf("/v1/logs")], TRACE_ID)).toBeFalsy();
+  });
+});
+
+describe(mapleUrlOf, () => {
+  it.each(["/v1/logs", "/v1/metrics", "/v1/traces"])(
+    "should send an export to %s on to the same path of Maple",
+    (path) => {
+      expect(mapleUrlOf(path)).toBe(`http://127.0.0.1:4318${path}`);
+    }
+  );
+
+  it.each([
+    "/",
+    "/v1/logs/../../admin",
+    "/v1/logs?x=1",
+    "@other.example/v1/logs",
+  ])("should not send %s on", (path) => {
+    expect(mapleUrlOf(path)).toBeUndefined();
   });
 });

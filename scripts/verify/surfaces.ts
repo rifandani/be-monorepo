@@ -4,6 +4,7 @@ export type ExpectedHeader = string | RegExp | null;
 
 export interface RequestCase {
   readonly name?: string;
+  readonly isReadOnly?: boolean;
   readonly request: {
     readonly method: "DELETE" | "GET" | "HEAD" | "OPTIONS" | "POST";
     readonly path: `/${string}`;
@@ -101,6 +102,7 @@ const mcpRequest = (
 
 const mcpTool = (origin: string, tool: string): RequestCase => ({
   name: tool,
+  isReadOnly: true,
   request: mcpRequest(origin, "tools/call", tool),
   expected: {
     status: 200,
@@ -116,6 +118,7 @@ const MCP: Surface = {
   requests: (origin) => [
     {
       name: "discover",
+      isReadOnly: true,
       request: mcpRequest(origin, "server/discover"),
       expected: {
         status: 200,
@@ -126,6 +129,7 @@ const MCP: Surface = {
     },
     {
       name: "list",
+      isReadOnly: true,
       request: mcpRequest(origin, "tools/list"),
       expected: {
         status: 200,
@@ -142,11 +146,13 @@ const MCP: Surface = {
     mcpTool(origin, "healthReady"),
     {
       name: "not the Allowed Origin",
+      isReadOnly: true,
       request: mcpRequest(OTHER_ORIGIN, "server/discover"),
       expected: { status: 403, ...RECORDED },
     },
     {
       name: "body above the limit",
+      isReadOnly: true,
       request: {
         ...mcpRequest(origin, "server/discover"),
         body: " ".repeat(MCP_BODY_LIMIT + 1),

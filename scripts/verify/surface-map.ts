@@ -1,6 +1,7 @@
 import { Option, Predicate, Schema } from "effect";
 
 import type { RequestCase, Surface } from "./surfaces.ts";
+import { isReadOnly } from "./target-plan.ts";
 import { compare } from "./verify-core.ts";
 import type { Check } from "./verify-core.ts";
 
@@ -14,9 +15,10 @@ type Selection =
       readonly kind: "run";
       readonly name: string;
       readonly surfaces: readonly Surface[];
+      readonly target?: string;
     };
 
-export const selectSurfaces = (
+const selectLocal = (
   args: readonly string[],
   surfaces: readonly Surface[]
 ): Selection => {
@@ -38,6 +40,67 @@ export const selectSurfaces = (
         message: `unknown surface "${given}". Give one of: ${surfaces.map(({ name }) => name).join(", ")}. Give no name to check all of them, or ${LIST} to see their routes.`,
       }
     : { kind: "run", name: surface.name, surfaces: [surface] };
+};
+
+const originOf = (text: string): string | undefined => {
+  const url = URL.parse(text);
+
+  return url !== null &&
+    ["http:", "https:"].includes(url.protocol) &&
+    url.href === `${url.origin}/`
+    ? url.origin
+    : undefined;
+};
+
+const hasReadOnlyRequest = ({ requests }: Surface, origin: string) =>
+  (requests?.(origin) ?? []).some(isReadOnly);
+
+const selectForTarget = (
+  target: string | undefined,
+  names: readonly string[],
+  surfaces: readonly Surface[]
+): Selection => {
+  if (target === undefined) {
+    return {
+      kind: "refused",
+      message:
+        "the target URL is not correct. Give only the origin of the app, for example https://effect.example.com.",
+    };
+  }
+
+  const selection = selectLocal(names, surfaces);
+
+  if (selection.kind !== "run") {
+    return selection;
+  }
+
+  return selection.surfaces.some((surface) =>
+    hasReadOnlyRequest(surface, target)
+  )
+    ? { ...selection, target }
+    : {
+        kind: "refused",
+        message: `the surface "${selection.name}" has no read-only request, so there is nothing to check on a target URL.`,
+      };
+};
+
+export const selectSurfaces = (
+  args: readonly string[],
+  surfaces: readonly Surface[]
+): Selection => {
+  const [url, ...otherUrls] = args.filter((arg) => arg.includes("://"));
+
+  if (url === undefined) {
+    return selectLocal(args, surfaces);
+  }
+
+  return otherUrls.length > 0
+    ? { kind: "refused", message: "give only one target URL." }
+    : selectForTarget(
+        originOf(url),
+        args.filter((arg) => arg !== url),
+        surfaces
+      );
 };
 
 export const listSurfaces = (surfaces: readonly Surface[]): readonly string[] =>

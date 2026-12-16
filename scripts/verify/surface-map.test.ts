@@ -75,6 +75,73 @@ describe(selectSurfaces, () => {
   });
 
   it.each([
+    {
+      args: ["https://effect.example"],
+      title: "each surface",
+      name: "all",
+      selected: surfaces,
+    },
+    {
+      args: ["https://effect.example/", "widgets"],
+      title: "one surface",
+      name: "widgets",
+      selected: [widgets],
+    },
+    {
+      args: ["widgets", "https://effect.example"],
+      title: "one surface, with the URL last",
+      name: "widgets",
+      selected: [widgets],
+    },
+  ])("should select a target URL for $title", ({ args, name, selected }) => {
+    expect(selectSurfaces(args, surfaces)).toStrictEqual({
+      kind: "run",
+      name,
+      surfaces: selected,
+      target: "https://effect.example",
+    });
+  });
+
+  it.each([
+    { problem: "another protocol", url: "ftp://effect.example" },
+    { problem: "a path", url: "https://effect.example/api" },
+    { problem: "a query", url: "https://effect.example?x=1" },
+    { problem: "a user name", url: "https://maria:hunter22@effect.example" },
+    { problem: "no host", url: "https://" },
+  ])("should refuse a target URL with $problem", ({ url }) => {
+    expect(selectSurfaces([url], surfaces)).toStrictEqual({
+      kind: "refused",
+      message:
+        "the target URL is not correct. Give only the origin of the app, for example https://effect.example.com.",
+    });
+  });
+
+  it("should select the list also with a target URL", () => {
+    expect(
+      selectSurfaces(["https://effect.example", "--list"], surfaces)
+    ).toStrictEqual({ kind: "list" });
+  });
+
+  it("should refuse two target URLs", () => {
+    expect(
+      selectSurfaces(["https://a.example", "https://b.example"], surfaces)
+    ).toStrictEqual({
+      kind: "refused",
+      message: "give only one target URL.",
+    });
+  });
+
+  it("should refuse a surface that has nothing to check on a target", () => {
+    expect(
+      selectSurfaces(["https://effect.example", "cli"], surfaces)
+    ).toStrictEqual({
+      kind: "refused",
+      message:
+        'the surface "cli" has no read-only request, so there is nothing to check on a target URL.',
+    });
+  });
+
+  it.each([
     { args: ["probe"], wrong: "probe" },
     { args: ["--lists"], wrong: "--lists" },
     { args: ["probes", "widgets"], wrong: "probes widgets" },

@@ -5,9 +5,9 @@ import { buffer } from "node:stream/consumers";
 
 import { Predicate } from "effect";
 
+import { MAPLE_LOCAL, mapleUrlOf } from "./telemetry.ts";
 import type { TelemetryExport } from "./telemetry.ts";
 
-const MAPLE_LOCAL = "http://127.0.0.1:4318";
 const MAPLE_TIMEOUT_MILLIS = 2000;
 
 const isMapleRunning = async (): Promise<boolean> => {
@@ -23,8 +23,16 @@ const isMapleRunning = async (): Promise<boolean> => {
 };
 
 const sendToMaple = async ({ body, contentType, path }: TelemetryExport) => {
+  const url = mapleUrlOf(path);
+
+  if (url === undefined) {
+    console.warn(`verify: not an OTLP path, so Maple does not get it: ${path}`);
+
+    return;
+  }
+
   try {
-    await fetch(`${MAPLE_LOCAL}${path}`, {
+    await fetch(url, {
       body: new Uint8Array(body),
       headers: { "content-type": contentType },
       method: "POST",

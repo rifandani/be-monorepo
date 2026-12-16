@@ -28,6 +28,7 @@ export default defineConfig({
         "scripts/spec/check-spec-core.ts",
         "scripts/spec/spec-files.ts",
         "scripts/verify/surface-map.ts",
+        "scripts/verify/target-plan.ts",
         "scripts/verify/telemetry.ts",
         "scripts/verify/verify-core.ts",
       ],
