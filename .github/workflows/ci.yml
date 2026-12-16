@@ -87,6 +87,8 @@ jobs:
 
       - name: Install bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Install deps and disallow changes to lockfile
         run: bun ci
@@ -111,7 +113,7 @@ jobs:
       - name: Install bun and disallow changes to lockfile
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: package.json
 
       - name: Install deps
         run: bun ci
@@ -140,7 +142,7 @@ jobs:
       - name: Install bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.0
+          bun-version-file: package.json
 
       - name: Install deps and disallow changes to lockfile
         run: bun ci
@@ -190,7 +192,7 @@ jobs:
       - name: Install bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: package.json
 
       - name: Install deps
         run: bun ci
