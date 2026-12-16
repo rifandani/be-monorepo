@@ -23,7 +23,7 @@ The rungs of the testing ladder and the reason for them: [ADR-0001](adr/0001-uni
 
 CI also runs checks that have no `package.json` command, all on rung 1: zizmor on the workflows, sherif on the workspace manifests, gitleaks on the history, and CodeQL with `scripts/security/sarif-severity-gate.ts`.
 
-Nothing runs on rung 6 yet. `dast.yml` is the only deployed check, and it scans nothing until a production URL is set.
+Nothing runs on rung 6 yet. `dast.yml` is the only deployed check in CI, and it scans nothing until a production URL is set. To check a deployed `effect` app by hand, give its URL to `bun verify:effect`.
 
 ## `verify:effect`
 
@@ -36,9 +36,9 @@ Nothing runs on rung 6 yet. `dast.yml` is the only deployed check, and it scans 
 | `bun verify:effect <target URL> [surface]` | Checks an `effect` app that already runs at that URL. It starts nothing and stops nothing |
 | `bun verify:effect --list` | Shows the surfaces and the routes that each one covers |
 
-- **Surfaces**: [`scripts/verify/surfaces.ts`](../scripts/verify/surfaces.ts) has the routes, the requests and the expected results of each surface as data.
+- **Verify Surfaces** (see the [glossary](GLOSSARY.md#runtime-verification)): [`scripts/verify/surfaces.ts`](../scripts/verify/surfaces.ts) has the routes, the requests and the expected results of each surface as data.
 - **New route**: add it to the `routes` of a surface, with a request for it. A run of all the surfaces compares the map with the OpenAPI document of the app. It fails on a route that no surface owns, and on an owned route that no case requests. It cannot see a route that is not in the OpenAPI document, for example one from `HttpRouter.add`.
 - **Target URL**: give only the origin, for example `https://effect.example.com`. It must be the Allowed Origin of the app (its `APP_URL`), because the expected headers and links contain it. Run the command from the commit that the target runs: the `commit` in the evidence is the commit of the checks, not of the target. The command sends only read-only requests to a target: `GET`, `HEAD`, `OPTIONS`, and the other cases with `isReadOnly: true` in `surfaces.ts`. It does not do the other cases, the CLI commands, or the checks of the Wide Events, the spans and the process. The evidence names each one in `skipped`, and has `"hasWideEvents": false`. The file is `.verify-reports/effect-<surface>-target.json`.
-- **Evidence**: each run replaces `.verify-reports/effect-<surface>.json`, or `effect-all.json` for all the surfaces. Copy the file before a fix to compare it with the run after the fix. It has the commit, the checks, the CLI output, and the request, the response, the trace ID and the Wide Events of each case. The values of secret headers are redacted, and a long text is cut.
+- **Evidence**: each run replaces `.verify-reports/effect-<surface>.json`, or `effect-all.json` for all the surfaces. A fix needs evidence from before and after, so copy the first file before the second run, for example `cp .verify-reports/effect-probes.json .verify-reports/effect-probes-before.json`. The file has the commit, the checks, the CLI output, and the request, the response, the trace ID and the Wide Events of each case. The values of secret headers are redacted, also where the app repeats them, and a long text is cut. A failed check of a secret header thus shows only its name.
 - **Telemetry**: the command receives the OTLP exports of the app itself. If Maple Local runs, the command sends each export on to it, so `maple trace <trace-id>` operates. The requests that are not Probe calls must each make one Wide Event. This proves that Probe Silence is not a lost export.
 - **Not covered**: the inbound timeout, Admission Control and an `Unhealthy` Health Report. No request from outside can cause them, so the route tests check them.
