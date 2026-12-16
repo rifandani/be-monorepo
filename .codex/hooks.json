@@ -10,6 +10,16 @@
             "statusMessage": "Checking for a Git hook bypass"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/hooks/guard-vendored-source.ts\"",
+            "statusMessage": "Checking for an edit to vendored source"
+          }
+        ]
       }
     ],
     "PostToolUse": [

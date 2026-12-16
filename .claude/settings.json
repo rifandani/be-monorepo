@@ -122,6 +122,15 @@
             "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/block-git-hook-bypass.ts\""
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/guard-vendored-source.ts\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
