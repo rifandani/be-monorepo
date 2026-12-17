@@ -54,7 +54,7 @@ const PROBES: Surface = {
     },
     {
       request: { method: "GET", path: "/health/live" },
-      expected: { status: 200, body: HEALTHY, wideEvents: 0, hasSpan: false },
+      expected: { status: 201, body: HEALTHY, wideEvents: 0, hasSpan: false },
     },
     {
       request: { method: "GET", path: "/health/ready" },
