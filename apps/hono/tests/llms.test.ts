@@ -33,3 +33,17 @@ describe("/llms.txt endpoint", () => {
     );
   });
 });
+
+describe("shared caches", () => {
+  it.each(["/llms.txt", "/llms-docs", "/llms-auth.txt"])(
+    "should not get the language cookie of one client with %s",
+    async (path) => {
+      const res = await app.request(path, {
+        headers: { "Accept-Language": "id" },
+      });
+
+      expect(res.headers.get("Cache-Control")).toContain("public");
+      expect(res.headers.get("Set-Cookie")).toBeNull();
+    }
+  );
+});
