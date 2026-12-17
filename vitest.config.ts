@@ -27,6 +27,7 @@ export default defineConfig({
         "scripts/security/severity-band.ts",
         "scripts/spec/check-spec-core.ts",
         "scripts/spec/spec-files.ts",
+        "scripts/vendored/update-vendored.ts",
         "scripts/verify/redaction.ts",
         "scripts/verify/surface-map.ts",
         "scripts/verify/target-plan.ts",

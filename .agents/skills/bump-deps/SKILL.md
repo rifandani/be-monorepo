@@ -1,31 +1,24 @@
 ---
 name: bump-deps
-description: Update vendored subtrees, JS dependencies, and project agent skills; review breaking changes, pass checks, and hand off to commit + /release.
+description: Update vendored repositories, JS dependencies, and project agent skills; review breaking changes, pass checks, and hand off to commit + /release.
 disable-model-invocation: true
 ---
 
 # Bump deps
 
-Leading word: **bump**. Scope is the root `bump:deps` script, the vendored subtrees under `repos/`, and all project agent skills. Keep user-global and plugin-managed skills in their own update workflows.
+Leading word: **bump**. Scope is the root `bump:deps` script, the vendored repositories under `repos/`, and all project agent skills. Keep user-global and plugin-managed skills in their own update workflows.
 
 ## 1. Sync
 
-Pull each vendored upstream **first**: `git subtree pull` commits, so it needs the clean tree that step 2 destroys.
-
-| prefix | remote | branch |
-| --- | --- | --- |
-| `repos/effect` | `https://github.com/Effect-TS/effect.git` | `main` |
-| `repos/hono` | `https://github.com/honojs/hono.git` | `main` |
+Update the vendored repositories **first**: the command commits, so it needs the clean tree that step 2 destroys.
 
 ```bash
-git subtree pull --prefix=<prefix> <remote> <branch> --squash
+bun repos:update
 ```
 
-One row for each directory under `repos/`. A directory with no row means the table is stale — find the upstream, pull it, and add the row here.
+It makes each folder under `repos/` equal to its upstream, with one commit for each change. A folder under `repos/` that `REPOS` in `scripts/update-vendored-repos.ts` does not name is missing there: find the upstream, add the entry, and run the command again.
 
-A conflict here is upstream against a local edit of read-only reference files. Take upstream (`git checkout --theirs -- <prefix>`), then say so in the report.
-
-**Done when:** each directory under `repos/` is pulled — every pull either reported already up to date or wrote a squash commit.
+**Done when:** the command printed `updated to` or `already at` for each folder under `repos/`.
 
 ## 2. Apply
 
@@ -89,8 +82,8 @@ Loop until all green, in parallel/subagent:
 
 ## 6. Hand off
 
-Report: subtrees pulled (and any conflict you resolved toward upstream), majors + popular minors, skills updated (old → new version/hash), current/local/blocked skills, source links, relevant breaking changes, code/config/instruction edits, preserved local skill changes, skill validation, experimental adoptions (and skipped knobs), and any generated migration — name it, and give the run order the user still owes against a real database (`bun hono db:migrate`, then a backfill script, then the contracting migration).
+Report: vendored repositories updated, majors + popular minors, skills updated (old → new version/hash), current/local/blocked skills, source links, relevant breaking changes, code/config/instruction edits, preserved local skill changes, skill validation, experimental adoptions (and skipped knobs), and any generated migration — name it, and give the run order the user still owes against a real database (`bun hono db:migrate`, then a backfill script, then the contracting migration).
 
-The subtree pulls are already committed; leave dependency, skill, and lock-file changes uncommitted. Tell the user the next step is: **check the report → commit → `/release`**.
+The vendored updates are already committed; leave dependency, skill, and lock-file changes uncommitted. Tell the user the next step is: **check the report → commit → `/release`**.
 
 **Done when:** that report is delivered and that next-step line is spoken.
