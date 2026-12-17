@@ -115,6 +115,22 @@ export const queryLanguage = (url: string): string | undefined => {
   );
 };
 
+const NOT_SHARED = /(?:^|[\s,])(?:private|no-store)(?:$|[\s,])/iu;
+
+export const isForSharedCaches = (cacheControl: string | undefined): boolean =>
+  cacheControl !== undefined && !NOT_SHARED.test(cacheControl);
+
+const rememberLanguage =
+  (detected: Language) => (response: HttpServerResponse.HttpServerResponse) =>
+    isForSharedCaches(response.headers["cache-control"])
+      ? response
+      : HttpServerResponse.setCookieUnsafe(
+          response,
+          COOKIE,
+          detected,
+          COOKIE_OPTIONS
+        );
+
 export const language = HttpRouter.middleware(
   (httpEffect) =>
     Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
@@ -133,10 +149,7 @@ export const language = HttpRouter.middleware(
 
       return detected === undefined
         ? served
-        : Effect.map(
-            served,
-            HttpServerResponse.setCookieUnsafe(COOKIE, detected, COOKIE_OPTIONS)
-          );
+        : Effect.map(served, rememberLanguage(detected));
     }),
   { global: true }
 );
