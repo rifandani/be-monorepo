@@ -20,9 +20,9 @@ Run from the primary repo checkout only. If `git rev-parse --git-dir` output con
 - Resolve repo root: `git rev-parse --show-toplevel`.
 - Parse `$ARGUMENTS` as `<name>` — directory under `.worktrees/` and branch name (same string).
 - Base ref (optional): current branch, or `git symbolic-ref --short refs/remotes/origin/HEAD` when set.
-- **Gitignore gate:** `git check-ignore -q .worktrees/` must succeed. If not: append `.worktrees/` to `.gitignore`, commit on the current branch, then continue.
+- **Gitignore gate:** `git check-ignore -q .worktrees/` must succeed. If not: append `.worktrees/` to `.git/info/exclude`, then continue. This needs no commit, and `main` accepts commits only through a PR.
 
-**Done when:** repo root resolved, `<name>` parsed, `.worktrees/` ignored (committed if you added it).
+**Done when:** repo root resolved, `<name>` parsed, `.worktrees/` ignored.
 
 ## 3. Create worktree
 

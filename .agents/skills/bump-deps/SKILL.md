@@ -1,6 +1,6 @@
 ---
 name: bump-deps
-description: Update vendored subtrees, JS dependencies, and project agent skills; review breaking changes, pass checks, and hand off to commit + /release.
+description: Update vendored subtrees, JS dependencies, and project agent skills; review breaking changes, pass checks, and hand off to commit + PR.
 disable-model-invocation: true
 ---
 
@@ -9,6 +9,8 @@ disable-model-invocation: true
 Leading word: **bump**. Scope is the root `bump:deps` script, the vendored subtrees under `repos/`, and all project agent skills. Keep user-global and plugin-managed skills in their own update workflows.
 
 ## 1. Sync
+
+`main` accepts changes only through a PR. From an up-to-date `main`, run `git switch -c chore/bump-deps-<yyyy-mm-dd>`. On a branch that already holds this bump, continue there.
 
 Pull each vendored upstream **first**: `git subtree pull` commits, so it needs the clean tree that step 2 destroys.
 
@@ -25,7 +27,7 @@ One row for each directory under `repos/`. A directory with no row means the tab
 
 A conflict here is upstream against a local edit of read-only reference files. Take upstream (`git checkout --theirs -- <prefix>`), then say so in the report.
 
-**Done when:** each directory under `repos/` is pulled — every pull either reported already up to date or wrote a squash commit.
+**Done when:** the current branch is not `main`, and each directory under `repos/` is pulled — every pull either reported already up to date or wrote a squash commit.
 
 ## 2. Apply
 
@@ -91,6 +93,6 @@ Loop until all green, in parallel/subagent:
 
 Report: subtrees pulled (and any conflict you resolved toward upstream), majors + popular minors, skills updated (old → new version/hash), current/local/blocked skills, source links, relevant breaking changes, code/config/instruction edits, preserved local skill changes, skill validation, experimental adoptions (and skipped knobs), and any generated migration — name it, and give the run order the user still owes against a real database (`bun hono db:migrate`, then a backfill script, then the contracting migration).
 
-The subtree pulls are already committed; leave dependency, skill, and lock-file changes uncommitted. Tell the user the next step is: **check the report → commit → `/release`**.
+The subtree pulls are already committed on the bump branch; leave dependency, skill, and lock-file changes uncommitted. Tell the user the next step is: **check the report → commit → PR → squash merge → `/release`**. The squash message must keep the `git-subtree-dir` and `git-subtree-split` lines, because the next pull reads them from the history of `main`.
 
 **Done when:** that report is delivered and that next-step line is spoken.
