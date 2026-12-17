@@ -117,12 +117,13 @@ export const queryLanguage = (url: string): string | undefined => {
 
 const NOT_SHARED = /(?:^|[\s,])(?:private|no-store)(?:$|[\s,])/iu;
 
-export const isForSharedCaches = (cacheControl: string | undefined): boolean =>
-  cacheControl !== undefined && !NOT_SHARED.test(cacheControl);
+export const canSharedCacheStore = (
+  cacheControl: string | undefined
+): boolean => cacheControl !== undefined && !NOT_SHARED.test(cacheControl);
 
 const rememberLanguage =
   (detected: Language) => (response: HttpServerResponse.HttpServerResponse) =>
-    isForSharedCaches(response.headers["cache-control"])
+    canSharedCacheStore(response.headers["cache-control"])
       ? response
       : HttpServerResponse.setCookieUnsafe(
           response,

@@ -4,7 +4,7 @@ import { Arbitrary, Effect, Schema } from "effect";
 import {
   detectLanguage,
   FALLBACK_LANGUAGE,
-  isForSharedCaches,
+  canSharedCacheStore,
   Language,
   normalizeLanguage,
   parseAcceptLanguage,
@@ -292,14 +292,14 @@ describe("detection precedence", () => {
   );
 });
 
-describe(isForSharedCaches, () => {
+describe(canSharedCacheStore, () => {
   it.each([
     "public, max-age=3600",
     "max-age=60",
     "no-cache",
     'private="x-user", max-age=60',
   ])("should be true for %s", (cacheControl) => {
-    assert.isTrue(isForSharedCaches(cacheControl));
+    assert.isTrue(canSharedCacheStore(cacheControl));
   });
 
   it.each([
@@ -308,7 +308,7 @@ describe(isForSharedCaches, () => {
     "max-age=60, Private",
     "no-cache, no-store, must-revalidate",
   ])("should be false for %s", (cacheControl) => {
-    assert.isFalse(isForSharedCaches(cacheControl));
+    assert.isFalse(canSharedCacheStore(cacheControl));
   });
 });
 
