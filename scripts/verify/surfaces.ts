@@ -191,6 +191,16 @@ const LINKSET =
 
 export const OPENAPI_PATH = "/openapi";
 
+const sharedDocument = (path: `/${string}`): RequestCase => ({
+  name: "no cookie of one client in a shared cache",
+  request: { method: "GET", path, headers: { "accept-language": "id" } },
+  expected: {
+    status: 200,
+    headers: { "set-cookie": null, ...CACHED },
+    ...RECORDED,
+  },
+});
+
 const DISCOVERY: Surface = {
   name: "discovery",
   description:
@@ -288,6 +298,9 @@ const DISCOVERY: Surface = {
         ...RECORDED,
       },
     },
+    sharedDocument("/llms.txt"),
+    sharedDocument("/robots.txt"),
+    sharedDocument("/.well-known/api-catalog"),
   ],
 };
 

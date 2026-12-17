@@ -75,6 +75,19 @@ describe("agent discovery routes", () => {
     }
   );
 
+  it.each([LLMS_PATH, ROBOTS_PATH, API_CATALOG_PATH])(
+    "should not put the language cookie of one client in a shared cache with %s",
+    async (path) => {
+      const response = await handler(
+        new Request(`http://localhost${path}`, {
+          headers: { "accept-language": "id" },
+        })
+      );
+
+      assert.isNull(response.headers.get("set-cookie"));
+    }
+  );
+
   it.each([PROBES.live.path, "/nope"])(
     "should advertise the discovery links on %s",
     async (path) => {

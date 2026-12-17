@@ -16,7 +16,7 @@ The app follows the default Bulletproof boundaries. See [ADR-0004](../../../docs
 
 - **A rejection is a response, not a failure.** The csrf 403 and timeout 504 are returned. A failure would add an error type to `app` and both entrypoints.
 - **Per-request state is a `Context.Reference`, not a `Context.Service`.** The default value makes it readable without a requirement on every caller and test.
-- **A handler can set its own `Cache-Control`.** `secureHeaders` sets `no-cache` only when the response has no `Cache-Control`. The discovery routes use this to let caches keep them.
+- **A handler can set its own `Cache-Control`.** `secureHeaders` sets `no-cache` only when the response has no `Cache-Control`. The discovery routes use this to let caches keep them. The language middleware sets no cookie on a response that a shared cache can keep, because the cache can give that cookie to other clients (RFC 9111, section 7.3). It runs inside `secureHeaders`, so a response with no `Cache-Control` at that point becomes `no-store` later and can keep its cookie.
 - **Response headers are set with `Effect.map`, which runs only on success.** Every response made on purpose is a success value, so the 404, the csrf 403 and the timeout 504 all carry the headers. A true failure carries none.
 
 ## MCP Health Surface
