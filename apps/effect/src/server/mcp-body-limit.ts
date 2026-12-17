@@ -14,7 +14,7 @@ export const mcpBodyLimit = (matchesMcp: RouteMatch) =>
   HttpRouter.middleware(
     (httpEffect) =>
       Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-        request.method === "POST" && matchesMcp(request.method, request.url)
+        request.method === "POST" && matchesMcp(request.url)
           ? Effect.matchEffect(
               Effect.provideService(
                 request.arrayBuffer,

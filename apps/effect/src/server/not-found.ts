@@ -19,9 +19,10 @@ export const isRouteNotFound = (
   HttpServerError.isHttpServerError(error) &&
   Predicate.isTagged(error.reason, "RouteNotFound");
 
-const QUERY = /\?.*/su;
+const QUERY_OR_FRAGMENT = /[?#].*/su;
 
-export const pathOf = (url: string): string => url.replace(QUERY, "");
+export const pathOf = (url: string): string =>
+  url.replace(QUERY_OR_FRAGMENT, "");
 
 export const notFound = HttpRouter.middleware(
   (httpEffect) =>

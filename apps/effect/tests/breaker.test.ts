@@ -1,6 +1,6 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { Effect, Layer, Schema } from "effect";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { Api } from "#app/api.ts";
@@ -10,13 +10,12 @@ import { healthHandlers } from "#app/health.ts";
 import { READY_PATH } from "#features/health/api.ts";
 import { Unhealthy } from "#features/health/schema.ts";
 import { Health } from "#features/health/service.ts";
-import type { BreakerPolicy } from "#server/breaker.ts";
-import { makeBreaker } from "#server/breaker.ts";
+import { makeBreaker, makeBreakerPolicy } from "#server/breaker.ts";
 import { OutcomeUnknown } from "#server/timeout.ts";
 
-const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
+import { testApp } from "./test-app.ts";
 
-const POLICY: BreakerPolicy = { cooldownMillis: 60_000, threshold: 2 };
+const POLICY = makeBreakerPolicy({ cooldownMillis: 60_000, threshold: 2 });
 
 const CHARGE_PATH = "/charge";
 
@@ -36,7 +35,7 @@ const withBreaker = Layer.unwrap(
       "GET",
       CHARGE_PATH,
       Effect.as(
-        breaker.protect(slowDependency),
+        breaker.protect("payments.charge", slowDependency),
         HttpServerResponse.text("charged")
       )
     );
@@ -54,17 +53,7 @@ const withBreaker = Layer.unwrap(
   })
 );
 
-const { dispose, handler } = HttpRouter.toWebHandler(
-  withBreaker.pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({ APP_URL: `${ALLOWED_ORIGIN}/` })
-      ),
-    ])
-  ),
-  { disableLogger: true }
-);
+const { dispose, handler } = testApp(withBreaker);
 
 const send = async (path: string) =>
   handler(new Request(`http://localhost${path}`));

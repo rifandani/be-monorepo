@@ -9,6 +9,10 @@
 
 <!-- Screenshots when visual; test or console output when execution-based. -->
 
+<!-- Runtime behaviour of the `effect` app changed? Run `bun verify:effect` before the change, then copy its file in `.verify-reports/` to a different name, because the next run of the same surface replaces it. Run the command again after the change, and attach both files. If not, delete the next line. -->
+
+- **`verify:effect` evidence:**
+
 ## Merge Danger
 
 **Door:** <!-- one-way or two-way -->

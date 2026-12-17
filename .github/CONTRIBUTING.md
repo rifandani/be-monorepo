@@ -23,9 +23,9 @@ Thank you for your interest in contributing! This document outlines the process 
 
 ## Code Style
 
-- Follow the existing code formatting in the project (ensure you have ESLint installed)
-- Write clear, self-documenting code
-- Add comments only when necessary to explain complex logic
+- Run `bun lint` to check the code. It runs Oxlint and Oxfmt through Ultracite, and it also does the type check. `bun lint:fix` applies the automatic corrections.
+- Do not write code comments: the `comments/no-comments` lint rule rejects them. Put the reason in a name, a test, an ADR or an issue.
+- The rule permits tool directives and `SAFETY:` comments. A directive that suppresses a check must give its reason, for example `oxlint-disable-next-line <rule> -- <reason>`.
 - Use meaningful variable and function names
 
 ## Reporting Issues
@@ -38,7 +38,7 @@ Thank you for your interest in contributing! This document outlines the process 
 
 ## Questions or Need Help?
 
-Feel free to open an issue for questions or join our discussions. We're here to help!
+Feel free to open an issue for questions. We're here to help!
 
 ## Code of Conduct
 

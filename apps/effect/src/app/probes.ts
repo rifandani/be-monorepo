@@ -3,10 +3,10 @@ import { makeProbePolicy } from "#server/probes.ts";
 import { makeWideEvents } from "#server/wide-events.ts";
 
 export const {
-  isProbePath,
-  isUntracedProbe,
+  matchesProbe,
+  matchesUntracedProbe,
   quietProbes,
   tracerDisabledForProbes,
 } = makeProbePolicy(Object.values(PROBES));
 
-export const wideEvents = makeWideEvents(isProbePath);
+export const wideEvents = makeWideEvents(matchesProbe);

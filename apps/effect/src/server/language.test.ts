@@ -25,7 +25,7 @@ const LanguageTag = Schema.Literals([
 ]);
 
 const Quality = Schema.Int.check(
-  Schema.isBetween({ maximum: 1000, minimum: 0 })
+  Schema.isBetween({ maximum: 1000, minimum: 1 })
 ).pipe(
   Arbitrary.schema,
   Arbitrary.map((thousandths) => thousandths / 1000)
@@ -120,8 +120,15 @@ describe("accept-language parsing", () => {
     ]);
   });
 
+  it("reads the weight whatever the case of its name", () => {
+    assert.deepStrictEqual(
+      parseAcceptLanguage("en;Q=0.4, id;Q=0.9, fr;q=0.8"),
+      ["id", "fr", "en"]
+    );
+  });
+
   it.prop(
-    "should always keep every tag the client sent",
+    "should always keep every tag the client accepts",
     [
       Arbitrary.array(Arbitrary.all([Arbitrary.schema(LanguageTag), Quality]), {
         minLength: 1,
@@ -186,6 +193,88 @@ describe("detection precedence", () => {
       detectLanguage({ cookie: undefined, header: undefined, query: undefined })
     );
   });
+
+  it.each(["0", "0.", "0.0", "0.00", "0.000"])(
+    "detects nothing when the header refuses the only supported language with q=%s",
+    (zero) => {
+      assert.isUndefined(
+        detectLanguage({
+          cookie: undefined,
+          header: `fr, id;q=${zero}`,
+          query: undefined,
+        })
+      );
+    }
+  );
+
+  it("detects nothing when the name of the zero weight is in uppercase", () => {
+    assert.isUndefined(
+      detectLanguage({
+        cookie: undefined,
+        header: "fr, id;Q=0",
+        query: undefined,
+      })
+    );
+  });
+
+  it("refuses the regions of a refused language too", () => {
+    assert.isUndefined(
+      detectLanguage({
+        cookie: undefined,
+        header: "id-ID, ID;q=0",
+        query: undefined,
+      })
+    );
+  });
+
+  it("keeps a language when the client refuses only one region of it", () => {
+    assert.strictEqual(
+      detectLanguage({
+        cookie: undefined,
+        header: "id-ID;q=0, id;q=0.5",
+        query: undefined,
+      }),
+      "id"
+    );
+  });
+
+  it("lets the query and the cookie win over a refusal in the header", () => {
+    assert.strictEqual(
+      detectLanguage({ cookie: undefined, header: "id;q=0", query: "id" }),
+      "id"
+    );
+    assert.strictEqual(
+      detectLanguage({ cookie: "id", header: "id;q=0", query: undefined }),
+      "id"
+    );
+  });
+
+  it.prop(
+    "should never detect a language the header refuses, whatever else it accepts",
+    [
+      Schema.Literals(SUPPORTED),
+      Arbitrary.array(Arbitrary.all([Arbitrary.schema(LanguageTag), Quality])),
+      Arbitrary.array(Arbitrary.all([Arbitrary.schema(LanguageTag), Quality])),
+    ],
+    ([refused, before, after]) => {
+      const accepted = (entries: typeof before) =>
+        entries.map(([tag, quality]) => `${tag};q=${quality}`);
+
+      const header = [
+        ...accepted(before),
+        `${refused};q=0`,
+        ...accepted(after),
+      ].join(", ");
+
+      const detected = detectLanguage({
+        cookie: undefined,
+        header,
+        query: undefined,
+      });
+
+      assert.notStrictEqual(detected, refused);
+    }
+  );
 
   it.prop(
     "should always let a supported query win over the cookie and the header",

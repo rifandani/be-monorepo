@@ -35,19 +35,11 @@ jobs:
 
       - name: Install bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Install deps
         run: bun ci
-
-      - name: Prepare env file
-        env:
-          HONO_ENV_FILE: ${{ secrets.HONO_ENV_FILE }}
-        run: |
-          if [ -n "$HONO_ENV_FILE" ]; then
-            echo "$HONO_ENV_FILE" > apps/hono/.env.dev
-          else
-            cp apps/hono/.env.example apps/hono/.env.dev
-          fi
 
       - name: Run mutation testing
         # Via `env`, not `${{ }}` interpolation into the script: a dispatch input is

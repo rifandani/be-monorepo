@@ -11,7 +11,7 @@ import type { Capacity } from "#shared/config.ts";
 
 import { admissionRejections, bulkheadAttributes } from "./metrics.ts";
 import type { Bulkhead } from "./metrics.ts";
-import { pathOf } from "./probes.ts";
+import type { RouteMatch } from "./route-match.ts";
 
 export const RETRY_AFTER_SECONDS = 1;
 
@@ -54,7 +54,7 @@ export const withAdmission =
 interface AdmissionOptions {
   readonly requests: Capacity;
   readonly probes: Capacity;
-  readonly isProbePath: (path: string) => boolean;
+  readonly matchesProbe: RouteMatch;
 }
 
 const admissionFor = (options: AdmissionOptions) =>
@@ -69,7 +69,7 @@ const admissionFor = (options: AdmissionOptions) =>
       return HttpRouter.middleware(
         (httpEffect) =>
           Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-            options.isProbePath(pathOf(request.url))
+            options.matchesProbe(request.url)
               ? probes(httpEffect)
               : requests(httpEffect)
           ),
@@ -79,7 +79,7 @@ const admissionFor = (options: AdmissionOptions) =>
   );
 
 export const admission = (
-  isProbePath: (path: string) => boolean
+  matchesProbe: RouteMatch
 ): Layer.Layer<never, Config.ConfigError, HttpRouter.HttpRouter> =>
   Layer.unwrap(
     Effect.gen(function* readCapacity() {
@@ -88,6 +88,6 @@ export const admission = (
         requests: MAX_IN_FLIGHT_REQUESTS,
       });
 
-      return admissionFor({ isProbePath, probes, requests });
+      return admissionFor({ matchesProbe, probes, requests });
     })
   );

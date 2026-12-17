@@ -1,6 +1,8 @@
 import { Option, Schema } from "effect";
 
 import { HOOK_BYPASS_REASON, skipsHooks } from "./git-hook-policy.ts";
+import { SILENT } from "./hook-event.ts";
+import type { HookAnswer } from "./hook-event.ts";
 
 const Payload = Schema.Struct({
   command: Schema.optional(Schema.String),
@@ -14,12 +16,6 @@ const decodePayload = Schema.decodeUnknownOption(
   { errors: "all" }
 );
 
-interface HookAnswer {
-  readonly exitCode: number;
-  readonly stderr: string;
-  readonly stdout: string;
-}
-
 export const answerHook = (raw: string): HookAnswer => {
   const payload = Option.getOrUndefined(decodePayload(raw));
   const toolCommand = payload?.tool_input?.command;
@@ -27,8 +23,8 @@ export const answerHook = (raw: string): HookAnswer => {
 
   if (toolCommand !== undefined) {
     return skipsHooks(toolCommand)
-      ? { exitCode: 2, stderr: `${HOOK_BYPASS_REASON}\n`, stdout: "" }
-      : { exitCode: 0, stderr: "", stdout: "" };
+      ? { ...SILENT, exitCode: 2, stderr: `${HOOK_BYPASS_REASON}\n` }
+      : SILENT;
   }
 
   const blocked = shellCommand !== undefined && skipsHooks(shellCommand);
@@ -41,5 +37,5 @@ export const answerHook = (raw: string): HookAnswer => {
       }
     : { permission: "allow" };
 
-  return { exitCode: 0, stderr: "", stdout: `${JSON.stringify(decision)}\n` };
+  return { ...SILENT, stdout: `${JSON.stringify(decision)}\n` };
 };

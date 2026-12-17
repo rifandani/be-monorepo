@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, expectTypeOf, it } from "@effect/vitest";
 import { Arbitrary, Cause, Duration, Effect, Fiber, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { conform } from "everystate";
 import type { ConformResult, Observation } from "everystate";
 
-import type { BreakerPolicy, Ticket } from "./breaker.ts";
+import type { BreakerPolicy, PolicyValues, Ticket } from "./breaker.ts";
 import {
   BREAKER_POLICY,
   BreakerState,
@@ -16,13 +16,14 @@ import {
   CircuitOpen,
   admit,
   makeBreaker,
+  makeBreakerPolicy,
   settle,
   statusAt,
 } from "./breaker.ts";
 import { toErrorResponse } from "./error.ts";
 import { OUTBOUND_TIMEOUT, OutcomeUnknown } from "./timeout.ts";
 
-const POLICY: BreakerPolicy = { cooldownMillis: 30_000, threshold: 3 };
+const POLICY = makeBreakerPolicy({ cooldownMillis: 30_000, threshold: 3 });
 
 const HALF_OPEN = BreakerState.HalfOpen({ since: 0 });
 
@@ -145,11 +146,11 @@ class Refused extends Schema.TaggedError<Refused>()("Refused", {}) {
 
 const DEPENDENCY = "payments";
 
+const OPERATION = "payments.charge";
+
 const COOLDOWN = Duration.millis(POLICY.cooldownMillis);
 
-const timedOut = Effect.fail(
-  new OutcomeUnknown({ operation: "payments.charge" })
-);
+const timedOut = Effect.fail(new OutcomeUnknown({ operation: OPERATION }));
 
 const bodyOf = (response: HttpServerResponse.HttpServerResponse) =>
   Effect.promise(async () => HttpServerResponse.toWeb(response).json());
@@ -159,7 +160,7 @@ const tripped = Effect.gen(function* trip() {
 
   yield* Effect.forEach(
     Array.from({ length: POLICY.threshold }),
-    () => Effect.ignore(breaker.protect(timedOut)),
+    () => Effect.ignore(breaker.protect(OPERATION, timedOut)),
     { concurrency: 1 }
   );
 
@@ -293,7 +294,11 @@ describe(makeBreaker, () => {
     Effect.gen(function* closed() {
       const breaker = yield* makeBreaker(DEPENDENCY, POLICY);
 
-      const result = yield* breaker.protect(Effect.succeed("charged"));
+      const result = yield* breaker.protect(
+        OPERATION,
+        Effect.succeed("charged")
+      );
+
       const status = yield* breaker.status;
 
       assert.strictEqual(result, "charged");
@@ -310,6 +315,7 @@ describe(makeBreaker, () => {
 
         const error = yield* Effect.flip(
           breaker.protect(
+            OPERATION,
             Effect.sync(() => {
               called = true;
             })
@@ -330,10 +336,43 @@ describe(makeBreaker, () => {
     Effect.gen(function* failure() {
       const breaker = yield* makeBreaker(DEPENDENCY, POLICY);
 
-      const error = yield* Effect.flip(breaker.protect(timedOut));
+      const error = yield* Effect.flip(breaker.protect(OPERATION, timedOut));
 
       assert.instanceOf(error, OutcomeUnknown);
     })
+  );
+
+  it.effect(
+    "should fail with OutcomeUnknown and count a fault when a call does not answer",
+    () =>
+      Effect.gen(function* silent() {
+        const breaker = yield* makeBreaker(DEPENDENCY, POLICY);
+
+        const silentCall = Effect.flip(
+          breaker.protect(OPERATION, Effect.never)
+        );
+
+        const calls = yield* Effect.forkChild(
+          Effect.all(
+            Array.from({ length: POLICY.threshold }, () => silentCall),
+            { concurrency: POLICY.threshold }
+          )
+        );
+
+        yield* TestClock.adjust(OUTBOUND_TIMEOUT);
+
+        const errors = yield* Fiber.join(calls);
+        const status = yield* breaker.status;
+
+        assert.deepStrictEqual(
+          errors,
+          Array.from(
+            { length: POLICY.threshold },
+            () => new OutcomeUnknown({ operation: OPERATION })
+          )
+        );
+        assert.strictEqual(status, "open");
+      })
   );
 
   it.effect("should not open for refusals of the dependency", () =>
@@ -342,7 +381,8 @@ describe(makeBreaker, () => {
 
       yield* Effect.forEach(
         Array.from({ length: POLICY.threshold }),
-        () => Effect.ignore(breaker.protect(Effect.fail(new Refused()))),
+        () =>
+          Effect.ignore(breaker.protect(OPERATION, Effect.fail(new Refused()))),
         { concurrency: 1 }
       );
 
@@ -358,7 +398,8 @@ describe(makeBreaker, () => {
 
       yield* Effect.forEach(
         Array.from({ length: POLICY.threshold }),
-        () => Effect.exit(breaker.protect(Effect.die("client blew up"))),
+        () =>
+          Effect.exit(breaker.protect(OPERATION, Effect.die("client blew up"))),
         { concurrency: 1 }
       );
 
@@ -375,7 +416,12 @@ describe(makeBreaker, () => {
         const breaker = yield* tripped;
 
         yield* TestClock.adjust(COOLDOWN);
-        const result = yield* breaker.protect(Effect.succeed("charged"));
+
+        const result = yield* breaker.protect(
+          OPERATION,
+          Effect.succeed("charged")
+        );
+
         const status = yield* breaker.status;
 
         assert.strictEqual(result, "charged");
@@ -388,11 +434,14 @@ describe(makeBreaker, () => {
       const breaker = yield* tripped;
       yield* TestClock.adjust(COOLDOWN);
 
-      const probe = yield* Effect.forkChild(breaker.protect(Effect.never));
+      const probe = yield* Effect.forkChild(
+        breaker.protect(OPERATION, Effect.never)
+      );
+
       yield* Effect.yieldNow;
 
       const error = yield* Effect.flip(
-        breaker.protect(Effect.succeed("charged"))
+        breaker.protect(OPERATION, Effect.succeed("charged"))
       );
 
       assert.instanceOf(error, CircuitOpen);
@@ -407,10 +456,17 @@ describe(makeBreaker, () => {
         const breaker = yield* tripped;
         yield* TestClock.adjust(COOLDOWN);
 
-        const probe = yield* Effect.forkChild(breaker.protect(Effect.never));
+        const probe = yield* Effect.forkChild(
+          breaker.protect(OPERATION, Effect.never)
+        );
+
         yield* Effect.yieldNow;
         yield* Fiber.interrupt(probe);
-        const result = yield* breaker.protect(Effect.succeed("charged"));
+
+        const result = yield* breaker.protect(
+          OPERATION,
+          Effect.succeed("charged")
+        );
 
         assert.strictEqual(result, "charged");
       })
@@ -423,7 +479,7 @@ describe(makeBreaker, () => {
 
       yield* Effect.forEach(
         Array.from({ length: POLICY.threshold }),
-        () => Effect.ignore(breaker.protect(timedOut)),
+        () => Effect.ignore(breaker.protect(OPERATION, timedOut)),
         { concurrency: 1 }
       );
       const error = yield* Effect.flip(breaker.readiness.verify);
@@ -459,18 +515,50 @@ describe(CircuitOpen, () => {
   );
 });
 
-describe("the breaker policy", () => {
-  it("should open after more than one fault", () => {
-    assert.isAbove(BREAKER_POLICY.threshold, 1);
+const OUTBOUND_TIMEOUT_MILLIS = Duration.toMillis(OUTBOUND_TIMEOUT);
+
+describe(makeBreakerPolicy, () => {
+  it("should accept a threshold of 2 and a cooldown just longer than the outbound timeout", () => {
+    const policy = makeBreakerPolicy({
+      cooldownMillis: OUTBOUND_TIMEOUT_MILLIS + 1,
+      threshold: 2,
+    });
+
+    assert.deepStrictEqual<PolicyValues>(policy, {
+      cooldownMillis: OUTBOUND_TIMEOUT_MILLIS + 1,
+      threshold: 2,
+    });
   });
 
-  it("should wait longer than one outbound timeout before it probes", () => {
-    assert.isTrue(
-      Duration.isGreaterThan(
-        Duration.millis(BREAKER_POLICY.cooldownMillis),
-        OUTBOUND_TIMEOUT
-      )
-    );
+  it.each([1, 0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "should refuse a threshold of %d",
+    (threshold) => {
+      assert.throws(() => {
+        makeBreakerPolicy({ cooldownMillis: 30_000, threshold });
+      }, /\["threshold"\]/u);
+    }
+  );
+
+  it.each([
+    OUTBOUND_TIMEOUT_MILLIS,
+    OUTBOUND_TIMEOUT_MILLIS - 1,
+    0,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ])("should refuse a cooldown of %d ms", (cooldownMillis) => {
+    assert.throws(() => {
+      makeBreakerPolicy({ cooldownMillis, threshold: 5 });
+    }, /\["cooldownMillis"\]/u);
+  });
+
+  it("should be the only source of a policy that compiles", () => {
+    const changedThreshold = { ...BREAKER_POLICY, threshold: 1 };
+    const changedCooldown = { ...BREAKER_POLICY, cooldownMillis: 1 };
+
+    expectTypeOf(BREAKER_POLICY).toExtend<BreakerPolicy>();
+    expectTypeOf<PolicyValues>().not.toExtend<BreakerPolicy>();
+    expectTypeOf(changedThreshold).not.toExtend<BreakerPolicy>();
+    expectTypeOf(changedCooldown).not.toExtend<BreakerPolicy>();
   });
 });
 
@@ -584,7 +672,7 @@ const readConstant = (name: string): number => {
   return value;
 };
 
-const SPEC_POLICY: BreakerPolicy = {
+const SPEC_POLICY: PolicyValues = {
   cooldownMillis: readConstant("Cooldown"),
   threshold: readConstant("Threshold"),
 };

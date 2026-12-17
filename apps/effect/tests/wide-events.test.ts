@@ -1,11 +1,13 @@
 import { afterAll, assert, beforeEach, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { Effect, Layer, Schema } from "effect";
+import { HttpRouter } from "effect/http";
 import type { DrainContext, WideEvent } from "evlog";
 import { initLoggerLayer } from "evlog/effect";
 
 import { app } from "#app/http.ts";
 import { PROBES } from "#features/health/api.ts";
+
+import { testApp } from "./test-app.ts";
 
 const events: WideEvent[] = [];
 
@@ -27,26 +29,15 @@ const capture = (context: DrainContext) => {
   events.push(context.event);
 };
 
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({
-    APP_URL: "https://effect.be-monorepo.localhost/",
-  })
-);
-
 const failingRoutes = Layer.mergeAll(
   HttpRouter.add("GET", "/die", Effect.die(new Error("connect ECONNREFUSED"))),
   HttpRouter.add("GET", "/interrupt", Effect.interrupt)
 );
 
-const { dispose, handler } = HttpRouter.toWebHandler(
+const { dispose, handler } = testApp(
   Layer.mergeAll(app, failingRoutes).pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      configProvider,
-      initLoggerLayer({ drain: capture, silent: true }),
-    ])
-  ),
-  { disableLogger: true }
+    Layer.provide(initLoggerLayer({ drain: capture, silent: true }))
+  )
 );
 
 describe("wide events", () => {

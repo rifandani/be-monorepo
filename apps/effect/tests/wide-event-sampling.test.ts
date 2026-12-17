@@ -1,10 +1,11 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Layer } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { Layer } from "effect";
 import type { DrainContext, WideEvent } from "evlog";
 
 import { app } from "#app/http.ts";
 import { wideEventLogger } from "#server/wide-events.ts";
+
+import { testApp } from "./test-app.ts";
 
 const SUCCESSFUL_REQUESTS = 50;
 
@@ -14,22 +15,9 @@ const capture = (context: DrainContext) => {
   events.push(context.event);
 };
 
-const configProvider = ConfigProvider.layer(
-  ConfigProvider.fromEnvRecord({
-    APP_URL: "https://effect.be-monorepo.localhost/",
-    NODE_ENV: "production",
-  })
-);
-
-const { dispose, handler } = HttpRouter.toWebHandler(
-  app.pipe(
-    Layer.provide([
-      HttpServer.layerServices,
-      wideEventLogger({ drain: capture, silent: true }),
-    ]),
-    Layer.provide(configProvider)
-  ),
-  { disableLogger: true }
+const { dispose, handler } = testApp(
+  app.pipe(Layer.provide(wideEventLogger({ drain: capture, silent: true }))),
+  { env: { NODE_ENV: "production" } }
 );
 
 describe("wide event sampling", () => {

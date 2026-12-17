@@ -76,7 +76,16 @@
       "Read(.env)",
       "Read(.env.*)",
       "Read(**/secrets/*)",
-      "Read(**/*credential*)",
+      "Read(**/.credentials*)",
+      "Read(**/*credentials)",
+      "Read(**/*credential*.json*)",
+      "Read(**/*credentials.yml)",
+      "Read(**/*credentials.yaml)",
+      "Read(**/*credentials.toml)",
+      "Read(**/*credentials.csv)",
+      "Read(**/*credentials.ini)",
+      "Read(**/*credentials.db)",
+      "Read(**/*credentials.txt)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Bash(git reset --hard*)",
@@ -122,6 +131,15 @@
             "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/block-git-hook-bypass.ts\""
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/guard-vendored-source.ts\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -129,8 +147,8 @@
         "matcher": "Write|Edit",
         "hooks": [
           {
-            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && bun lint:fix 2>&1 | tail -50 >&2; status=${PIPESTATUS[0]}; if [ \"$status\" -ne 0 ]; then exit 2; fi'",
-            "type": "command"
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/hooks/lint-edited-files.ts\""
           }
         ]
       }

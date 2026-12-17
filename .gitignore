@@ -26,7 +26,6 @@ stryker-setup-*.js
 **/.env
 **/.env.*
 **/.cache.json
-!**/.env.example
 .repos
 node_modules
 build
@@ -159,3 +158,6 @@ container
 
 # k6 writes load test reports here. They are rebuilt on demand.
 .k6-reports/
+
+# `bun verify:effect` writes its evidence here. It is rebuilt on demand.
+.verify-reports/
