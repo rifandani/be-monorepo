@@ -24,6 +24,17 @@ When code makes its own response (an Effect `HttpServerResponse`, a Hono `HTTPEx
 
 In `apps/hono`, an upstream `HTTPError` of ky is a 502, not a Refusal: the upstream refusal is not the mistake of the client. The evlog middleware sets the level to `error` for each handled error, so `onError` sets the level of the class with `log.setLevel()`.
 
+## Each Defect reaches telemetry
+
+A request Defect goes on the wide event of the request. Each other Defect goes through `reportDefect(name, cause, details?)`. Each app has one: `apps/effect/src/shared/defect.ts` and `apps/hono/src/server/observability/defect.ts`. It drops an Expected Failure and sends the Defect at `error` level. These Defects use it:
+
+- A Defect on a route with no wide event, for example a Probe.
+- A readiness check that dies. A readiness check that fails is an Infrastructure Fault, logged at `warn`.
+- A Defect that stops the server, an uncaught exception and an unhandled rejection. The app reports it, flushes the telemetry, and then stops with exit code 1.
+- A failure of the `apps/hono` purge job.
+
+Code in `apps/*/src` and `packages/*/src` does not call `console`. The lint rule `no-console` stops it. Use the logger.
+
 ## Where a failure can become a success
 
 The lint rule `anti-slop-effect/no-defect-swallowing` stops code that turns a failure into a success (`Effect.catch`, `Effect.ignore`, `Effect.orElseSucceed` and similar). Recover from a named error with `Effect.catchTag`, or fail again after you log. Only a reporting boundary can turn a failure into a success, because its result reports the failure. The `allow` option in `oxlint.config.ts` names these files. Test files are not checked.

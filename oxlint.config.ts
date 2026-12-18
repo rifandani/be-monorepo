@@ -192,6 +192,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/*/src/**", "packages/*/src/**"],
+      rules: {
+        "no-console": "error",
+      },
+    },
+    {
       files: ["apps/*/src/**"],
       rules: {
         "no-restricted-imports": [

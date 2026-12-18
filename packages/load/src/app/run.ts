@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { SEED_USER } from "../../../../apps/hono/src/server/db/seeds/seed-user-data.ts";
+import { log } from "../shared/log.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 const REPORT_DIR = path.join(REPO_ROOT, ".k6-reports");
@@ -14,7 +15,7 @@ const DESTRUCTIVE_PROFILES = new Set(["stress", "spike", "breakpoint"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const fail: (message: string) => never = (message) => {
-  console.error(`load: ${message}`);
+  log.error(message);
   process.exit(1);
 };
 
@@ -101,7 +102,7 @@ const k6Args = [
   path.join(import.meta.dirname, "../features", app, "index.ts"),
 ];
 
-console.log(`load: ${app} ${profile} against ${target}`);
+log.info(`${app} ${profile} against ${target}`);
 
 const result = spawnSync("k6", k6Args, {
   env: {
@@ -113,8 +114,6 @@ const result = spawnSync("k6", k6Args, {
   stdio: "inherit",
 });
 
-console.log(
-  `load: reports in ${path.relative(REPO_ROOT, reportBase)}.{json,html}`
-);
+log.info(`reports in ${path.relative(REPO_ROOT, reportBase)}.{json,html}`);
 
 process.exit(result.status ?? 1);

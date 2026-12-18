@@ -3,6 +3,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { log } from "evlog";
 import { Pool } from "pg";
 
+import { shutdownObservability } from "#server/instrumentation.ts";
+import { reportDefect } from "#server/observability/defect.ts";
 import type { DeleteBatch } from "#server/retention.ts";
 import { purgeExpired } from "#server/retention.ts";
 import { ENV } from "#shared/constants/env.ts";
@@ -48,9 +50,19 @@ const main = async () => {
   }
 };
 
+let exitCode = 0;
+
 try {
   await main();
 } catch (error: unknown) {
-  log.error("db-purge", messageOf(error));
-  process.exit(1);
+  reportDefect("db-purge", error);
+  exitCode = 1;
 }
+
+try {
+  await shutdownObservability();
+} catch (error: unknown) {
+  log.error("db-purge", messageOf(error));
+}
+
+process.exit(exitCode);

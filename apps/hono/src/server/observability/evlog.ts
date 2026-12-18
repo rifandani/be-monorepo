@@ -22,7 +22,7 @@ const pipeline = createDrainPipeline<DrainContext>({
   retry: { maxAttempts: 3 },
 });
 
-const drain = pipeline(
+export const drain = pipeline(
   createOTLPDrain({
     endpoint: ENV.OTEL_EXPORTER_OTLP_ENDPOINT,
     resourceAttributes: {

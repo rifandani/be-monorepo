@@ -62,6 +62,8 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 **Defect**: A failure because of a bug. Status 500, logged at `error`. The body never shows the defect message. _Avoid_: crash, exception
 
+**Expected Failure**: A failure that the code expects: a Refusal or an Infrastructure Fault. In Effect it is a `Cause.fail` in the error channel. In `apps/hono` it is an error with a status of one of these two classes. `reportDefect` drops it. _Avoid_: handled error, known error
+
 ### Server
 
 **Middleware Chain**: The ordered set of global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares

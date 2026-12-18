@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Metric } from "effect";
+import { Effect, Logger, Metric, References } from "effect";
 
 import { Unhealthy } from "./schema.ts";
 import {
@@ -18,6 +18,25 @@ const failing = (name: string) => ({
   name,
   verify: Effect.fail(new Error(`${name} is down`)),
 });
+
+const logsOf = <A, E>(effect: Effect.Effect<A, E>) =>
+  Effect.gen(function* logs() {
+    const records: {
+      readonly annotations: Readonly<Record<string, unknown>>;
+      readonly level: string;
+    }[] = [];
+
+    const collector = Logger.make((options) => {
+      records.push({
+        annotations: options.fiber.getRef(References.CurrentLogAnnotations),
+        level: options.logLevel,
+      });
+    });
+
+    yield* Effect.provide(Effect.exit(effect), Logger.layer([collector]));
+
+    return records;
+  });
 
 describe("startup probe", () => {
   it.effect("reports ok with no checks", () =>
@@ -112,6 +131,37 @@ describe("readiness probe", () => {
       ),
       (error) => {
         assert.deepStrictEqual(error.checks, [{ name: "db", status: "fail" }]);
+      }
+    )
+  );
+});
+
+describe("a failed readiness check", () => {
+  it.effect("reports a check that dies as a defect", () =>
+    Effect.map(
+      logsOf(
+        withRegistry(
+          Health.make([
+            { name: "db", verify: Effect.die(new Error("client blew up")) },
+          ]).ready()
+        )
+      ),
+      (records) => {
+        assert.deepStrictEqual(records, [
+          {
+            annotations: { check: "db", "defect.name": "readiness-check" },
+            level: "Error",
+          },
+        ]);
+      }
+    )
+  );
+
+  it.effect("logs a check that fails as an infrastructure fault", () =>
+    Effect.map(
+      logsOf(withRegistry(Health.make([failing("db")]).ready())),
+      (records) => {
+        assert.deepStrictEqual(records, [{ annotations: {}, level: "Warn" }]);
       }
     )
   );

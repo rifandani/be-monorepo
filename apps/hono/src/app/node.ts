@@ -1,7 +1,13 @@
+import { promisify } from "node:util";
+
 import { serve } from "@hono/node-server";
 import { log } from "evlog";
 
 import { shutdownObservability } from "#server/instrumentation.ts";
+import {
+  reportDefect,
+  reportProcessDefects,
+} from "#server/observability/defect.ts";
 import { ENV } from "#shared/constants/env.ts";
 import { messageOf } from "#shared/utils/message-of.ts";
 
@@ -14,6 +20,10 @@ const server = serve({ fetch: app.fetch, port: ENV.PORT }, (info) => {
   );
 });
 
+const closeServer = promisify((done: (error?: Error) => void) => {
+  server.close(done);
+});
+
 let isShuttingDown = false;
 
 const shutdown = async (exitCode: number) => {
@@ -23,15 +33,17 @@ const shutdown = async (exitCode: number) => {
 
   isShuttingDown = true;
 
-  await shutdownObservability();
-  server.close((err) => {
-    if (err) {
-      log.error("node-server", err.message);
-      process.exit(1);
-    }
+  let closeCode = exitCode;
 
-    process.exit(exitCode);
-  });
+  try {
+    await closeServer();
+  } catch (error: unknown) {
+    reportDefect("node-server.close", error);
+    closeCode = 1;
+  }
+
+  await shutdownObservability();
+  process.exit(closeCode);
 };
 
 const exitAfterFailedShutdown = (cause: unknown) => {
@@ -39,10 +51,12 @@ const exitAfterFailedShutdown = (cause: unknown) => {
   process.exit(1);
 };
 
-const handleSignal = () => {
-  void shutdown(0).catch(exitAfterFailedShutdown);
+const stopWith = (exitCode: number) => () => {
+  void shutdown(exitCode).catch(exitAfterFailedShutdown);
 };
 
-process.on("SIGINT", handleSignal);
+reportProcessDefects(process, stopWith(1));
 
-process.on("SIGTERM", handleSignal);
+process.on("SIGINT", stopWith(0));
+
+process.on("SIGTERM", stopWith(0));

@@ -9,6 +9,8 @@ import {
 import type { LogLevel } from "evlog";
 import { EvlogLogger } from "evlog/effect";
 
+import { reportDefect } from "#shared/defect.ts";
+
 import { pathOf } from "./not-found.ts";
 
 export const SERVER_ERROR_MESSAGE = "Internal Server Error";
@@ -80,7 +82,10 @@ const FAILURE_LEVELS = {
 const recordFailure = (status: number, cause: Cause.Cause<unknown>) =>
   Effect.flatMap(Effect.serviceOption(EvlogLogger), (logger) =>
     Option.match(logger, {
-      onNone: () => Effect.void,
+      onNone: () =>
+        failureClass(status) === "defect"
+          ? reportDefect("http", cause, { status })
+          : Effect.void,
       onSome: (wideEvent) =>
         Effect.sync(() => {
           wideEvent.error(
