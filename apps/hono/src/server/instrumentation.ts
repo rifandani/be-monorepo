@@ -18,10 +18,11 @@ import {
 } from "@opentelemetry/semantic-conventions";
 import { initLogger, log } from "evlog";
 
-import { flushEvlogDrain } from "#server/observability/evlog.ts";
+import { drain, flushEvlogDrain } from "#server/observability/evlog.ts";
 import { SERVICE_NAME, SERVICE_VERSION } from "#shared/constants/global.ts";
 
 initLogger({
+  drain,
   env: { service: SERVICE_NAME, version: SERVICE_VERSION },
   sampling: {
     rates: { info: 10 },

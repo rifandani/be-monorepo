@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Cause, Effect, Schema } from "effect";
+import { Cause, Effect, Logger, References, Schema } from "effect";
 import {
   HttpServerError,
   HttpServerRequest,
@@ -31,6 +31,25 @@ const FAULT_MESSAGES = new Set([
   "Service Unavailable",
   "Gateway Timeout",
 ]);
+
+const loggedBy = <A, E>(effect: Effect.Effect<A, E>) =>
+  Effect.gen(function* logged() {
+    const records: {
+      readonly annotations: Readonly<Record<string, unknown>>;
+      readonly level: string;
+    }[] = [];
+
+    const collector = Logger.make((options) => {
+      records.push({
+        annotations: options.fiber.getRef(References.CurrentLogAnnotations),
+        level: options.logLevel,
+      });
+    });
+
+    yield* Effect.provide(effect, Logger.layer([collector]));
+
+    return records;
+  });
 
 const routeMiss = (url: string) =>
   Cause.fail(
@@ -229,6 +248,31 @@ describe(toErrorResponse, () => {
 
       assert.strictEqual(response.status, 429);
       assert.deepStrictEqual(body, { message: "over quota", retryAfter: 30 });
+    })
+  );
+
+  it.effect("reports a defect that has no wide event, as on a Probe", () =>
+    Effect.gen(function* unrecorded() {
+      const records = yield* loggedBy(
+        toErrorResponse(Cause.die(new Error("probe handler blew up")))
+      );
+
+      assert.deepStrictEqual(records, [
+        {
+          annotations: { "defect.name": "http", status: 500 },
+          level: "Error",
+        },
+      ]);
+    })
+  );
+
+  it.effect("does not report a refusal that has no wide event", () =>
+    Effect.gen(function* refusedQuietly() {
+      const records = yield* loggedBy(
+        toErrorResponse(routeMiss("http://localhost/nope"))
+      );
+
+      assert.deepStrictEqual(records, []);
     })
   );
 });

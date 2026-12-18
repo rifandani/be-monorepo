@@ -1,4 +1,6 @@
-import { Context, Effect, Layer, Metric } from "effect";
+import { Cause, Context, Effect, Layer, Metric } from "effect";
+
+import { reportDefect } from "#shared/defect.ts";
 
 import type { PROBES } from "./api.ts";
 import { Check, HealthReport, Unhealthy } from "./schema.ts";
@@ -34,6 +36,11 @@ const recordProbe = (options: ProbeOptions): Effect.Effect<void> =>
     1
   );
 
+const reportFailedCheck = (name: string, cause: Cause.Cause<Error>) =>
+  Cause.hasDies(cause)
+    ? reportDefect("readiness-check", cause, { check: name })
+    : Effect.logWarning(`Readiness check ${name} failed`, cause);
+
 const runCheck = Effect.fn("Health.runCheck")(function* check(
   readinessCheck: ReadinessCheck
 ) {
@@ -41,7 +48,7 @@ const runCheck = Effect.fn("Health.runCheck")(function* check(
     Effect.as(Check.make({ name: readinessCheck.name, status: "pass" })),
     Effect.catchCause((cause) =>
       Effect.as(
-        Effect.logError(`Readiness check ${readinessCheck.name} failed`, cause),
+        reportFailedCheck(readinessCheck.name, cause),
         Check.make({ name: readinessCheck.name, status: "fail" })
       )
     )

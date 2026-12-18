@@ -1,6 +1,7 @@
 import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { reset, seed } from "drizzle-seed";
+import { log } from "evlog";
 import { Pool } from "pg";
 
 import {
@@ -25,7 +26,7 @@ const authTables = {
 type Db = ReturnType<typeof drizzle<typeof authTables>>;
 
 const seedRandomUsers = async (db: Db) => {
-  console.log(`Seeding ${RANDOM_USER_COUNT} random users…`);
+  log.info("db-seed", `Seeding ${RANDOM_USER_COUNT} random users…`);
   await seed(db, { userTable }, { count: RANDOM_USER_COUNT, seed: 42 }).refine(
     (f) => ({
       userTable: {
@@ -58,7 +59,10 @@ const linkCredentialAccounts = async (db: Db) => {
       userId: user.id,
     }))
   );
-  console.log(`Linked credential accounts (password: ${SEED_BULK_PASSWORD})`);
+  log.info(
+    "db-seed",
+    `Linked credential accounts (password: ${SEED_BULK_PASSWORD})`
+  );
 };
 
 const seedDemoUser = async (db: Db) => {
@@ -77,7 +81,10 @@ const seedDemoUser = async (db: Db) => {
     providerId: "credential",
     userId: demoUserId,
   });
-  console.log(`Seeded demo user ${SEED_USER.email} / ${SEED_USER.password}`);
+  log.info(
+    "db-seed",
+    `Seeded demo user ${SEED_USER.email} / ${SEED_USER.password}`
+  );
 };
 
 const main = async () => {
@@ -92,7 +99,7 @@ const main = async () => {
   });
 
   try {
-    console.log("Resetting auth tables…");
+    log.info("db-seed", "Resetting auth tables…");
     await reset(db, authTables);
     await seedRandomUsers(db);
     await linkCredentialAccounts(db);
@@ -105,6 +112,6 @@ const main = async () => {
 try {
   await main();
 } catch (error: unknown) {
-  console.error(error);
+  log.error(error instanceof Error ? error : new Error(String(error)));
   process.exit(1);
 }
