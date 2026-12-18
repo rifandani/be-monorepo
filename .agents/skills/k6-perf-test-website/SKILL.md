@@ -17,6 +17,7 @@ description: >
   full multi-test suite across several workflows; for a single browser test —
   functional OR a browser load test measuring Web Vitals for one journey —
   use k6-browser-test.
+disable-model-invocation: true
 ---
 
 # `k6-perf-test-website`

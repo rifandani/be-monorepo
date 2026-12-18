@@ -15,6 +15,7 @@ description: >
   k6-cloud-investigate-test) hands off with a recommendation to edit a script.
   Maintains existing scripts; to author a new test use the k6 skill, or
   k6-browser-test for a browser test.
+disable-model-invocation: true
 ---
 
 # k6 Test Maintenance

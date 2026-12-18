@@ -18,6 +18,7 @@
         "scripts/hooks/block-git-hook-bypass.ts",
         "scripts/hooks/guard-vendored-source.ts",
         "scripts/hooks/lint-edited-files.ts",
+        "scripts/skills/make-skills-manual.ts",
         "scripts/spec/check-spec.ts",
         "scripts/policy/bun-test-guard.ts"
       ],

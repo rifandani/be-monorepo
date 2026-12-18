@@ -8,6 +8,7 @@ export default defineConfig({
       "hooks/*.test.ts",
       "policy/*.test.ts",
       "security/*.test.ts",
+      "skills/*.test.ts",
       "spec/*.test.ts",
       "vendored/*.test.ts",
       "verify/*.test.ts",

@@ -1,6 +1,6 @@
 # Engineering Practice
 
-How this repo tests and verifies its code, in all apps and packages. The testing and verification ADRs in [`docs/adr/`](./adr/) and the guides in [`docs/`](./) use these words.
+How this repo tests and verifies its code, in all apps and packages, and how its agent skills start. The testing and verification ADRs in [`docs/adr/`](./adr/) and the guides in [`docs/`](./) use these words.
 
 ## Language
 
@@ -37,3 +37,9 @@ See [ADR-0012](./adr/0012-spec-checks-use-everystate.md) and [`spec-checks.md`](
 **Conformance Check**: A check that a trace of one run of the real code takes only the steps that a **Design Spec** allows. _Avoid_: trace validation
 
 **Broken Config**: A `.cfg` that turns off one guard of a **Design Spec**, on which the **Spec Check** must fail. _Avoid_: mutant, negative spec
+
+### Agent skills
+
+**Manual Skill**: A skill that an agent cannot start by itself. A person calls it, or a **Router Skill** or a doc points to its file. _Avoid_: disabled skill, user-only skill
+
+**Router Skill**: The one automatic skill of a group of skills, and the entry point to its **Manual Skills**. _Avoid_: entry skill, index skill, overview skill
