@@ -13,6 +13,7 @@ Open your agent and run: `/getting-started set up this repo`
 ## 🗒️ Notes
 
 - We have adjusted `/tdd` skills from original Matt Pocock's
+- The k6 skills other than `/k6` are Manual Skills (see the [engineering glossary](docs/GLOSSARY.md)): start with the Router Skill, `/k6`. `/javascript-testing-expert` is also manual, because a comparison in fe-monorepo showed no better results with it. `bun bump:skills` keeps them manual
 - Our custom skills are: `/bump-deps`, `/delete-wt`, `/getting-started`, `/release`, `/settle-pr`, `/upkeep-agent-docs`, `/upkeep-implicit-state-machine`, `/upkeep-lint-suppressions`, `/upkeep-storage-space`, `/upkeep-warning-logs`, `/wt`
 - Don't forget to sync local env and CI env
 
