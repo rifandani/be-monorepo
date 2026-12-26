@@ -25,16 +25,7 @@ const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
 
 const SHELLS = new Set(["bash", "dash", "ksh", "sh", "zsh"]);
 
-const WRAPPERS = new Set([
-  "command",
-  "env",
-  "exec",
-  "nohup",
-  "proxy",
-  "rtk",
-  "sudo",
-  "time",
-]);
+const WRAPPERS = new Set(["command", "env", "exec", "nohup", "sudo", "time"]);
 
 const HOOK_READERS = new Set([
   "[",

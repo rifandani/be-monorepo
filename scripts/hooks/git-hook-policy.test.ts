@@ -32,7 +32,6 @@ describe(skipsHooks, () => {
     "echo HUSKY=0",
     "HUSKY=1 git commit -m wip",
     "bun lint:fix && git commit -m 'chore: lint'",
-    "rtk git commit -m 'feat: x'",
     "bash -c 'git commit -m safe'",
   ])("should allow %j", (command) => {
     const result = skipsHooks(command);
@@ -64,7 +63,6 @@ describe(skipsHooks, () => {
     "rm -rf .husky/_",
     "echo exit 0 > .git/hooks/pre-commit",
     "bun lint:fix && git commit --no-verify -m wip",
-    "rtk proxy git commit --no-verify -m wip",
     "/usr/bin/git commit -n -m wip",
     "bash -c 'git commit --no-verify -m wip'",
     'zsh -lc "HUSKY=0 git commit -m wip"',
@@ -151,7 +149,6 @@ describe(makesCommit, () => {
     "git commit -m wip",
     "git add -A && git commit -m wip",
     "git -C apps/hono commit -m wip",
-    "rtk proxy git commit -m wip",
     "bash -c 'git commit -m wip'",
     "eval git commit -m wip",
   ])("should find the commit in %j", (command) => {

@@ -169,7 +169,7 @@
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
-    "excludedCommands": ["gh", "gh *", "rtk gh", "rtk gh *", "git worktree *", "rtk git worktree *"],
+    "excludedCommands": ["gh", "gh *", "git worktree *"],
     "network": {
       "allowLocalBinding": true,
       "allowUnixSockets": ["/var/run/com.apple.launchd.T8oLpfylZL/Listeners"]
