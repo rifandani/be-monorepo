@@ -1,6 +1,9 @@
 export const HOOK_BYPASS_REASON =
   "Blocked hook bypass: this command skips or disables the Git hooks. The husky pre-commit hook runs `bun lint:fix` and `bun check:fix`, and every commit must pass it. Fix: remove the bypass (`--no-verify`, `git commit -n`, `HUSKY=0`, a `core.hooksPath` change, or a write under `.git/hooks` or `.husky/_`), read the hook output, and fix the failure. Ask the owner before you change `.husky/`.";
 
+export const MISSING_HOOKS_REASON =
+  "Blocked commit: this checkout has no installed Git hooks, so Git would skip the husky pre-commit hook with no message. Fix: run `bun install --frozen-lockfile`, then `bun run prepare`, before the commit and in a separate command. In a sandbox, run them outside it: they write to the Bun cache and to the shared Git config.";
+
 interface Token {
   readonly text: string;
   readonly assignable: boolean;
@@ -9,23 +12,20 @@ interface Token {
 
 type Segment = readonly Token[];
 
+interface Heredoc {
+  readonly delimiter: string;
+  readonly isLiteral: boolean;
+  readonly stripsTabs: boolean;
+}
+
 const PIECE =
-  /'(?<single>[^']*)'?|"(?<double>(?:\\[\s\S]|[^"\\])*)"?|\\(?<escaped>[\s\S])|(?<redirect>>>|>\||>)|(?<separator>[;&|()`\n])|(?<space>[^\S\n]+)|(?<bare>[^\s'"\\;&|()`>]+)/gu;
+  /"\$\(cat <<-?(?<quote>['"]?)(?<delimiter>\w+)\k<quote>\n(?<printed>[\s\S]*?)\n\t*\k<delimiter>\n\s*\)"|'(?<single>[^']*)'?|"(?<double>(?:\\[\s\S]|[^"\\])*)"?|\\(?<escaped>[\s\S])|(?<heredoc>(?<!<)<<(?!<)-?[^\S\n]*(?:'[^'\n]+'|"[^"\n]+"|\\?[\w.]+))|(?<redirect>>>|>\||>)|(?<separator>[;&|()`\n])|(?<space>[^\S\n]+)|(?<bare>(?:(?!(?<!<)<<(?!<))[^\s'"\\;&|()`>])+)/gu;
 
 const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
 
 const SHELLS = new Set(["bash", "dash", "ksh", "sh", "zsh"]);
 
-const WRAPPERS = new Set([
-  "command",
-  "env",
-  "exec",
-  "nohup",
-  "proxy",
-  "rtk",
-  "sudo",
-  "time",
-]);
+const WRAPPERS = new Set(["command", "env", "exec", "nohup", "sudo", "time"]);
 
 const HOOK_READERS = new Set([
   "[",
@@ -98,15 +98,29 @@ const unescapeDouble = (text: string) =>
   text.replaceAll(/\\(?<char>[\s\S])/gu, "$<char>");
 
 const pieceText = (groups: Partial<Record<string, string>>) =>
+  groups.printed ??
   groups.single ??
   (groups.double === undefined ? undefined : unescapeDouble(groups.double)) ??
   groups.escaped ??
   groups.bare ??
   "";
 
-export const segmentsOf = (command: string): Segment[] => {
+interface Word {
+  readonly assignable: boolean;
+  readonly text: string;
+}
+
+const extendWord = (
+  word: Word | undefined,
+  groups: Partial<Record<string, string>>
+): Word => ({
+  assignable: word?.assignable ?? groups.bare !== undefined,
+  text: (word?.text ?? "") + pieceText(groups),
+});
+
+const splitSegments = (command: string): Segment[] => {
   const segments: Token[][] = [[]];
-  let word: { text: string; assignable: boolean } | undefined;
+  let word: Word | undefined;
 
   const current = () => segments.at(-1) ?? [];
 
@@ -121,13 +135,10 @@ export const segmentsOf = (command: string): Segment[] => {
     if (groups.separator !== undefined) {
       flush();
       segments.push([]);
-    } else if (groups.space !== undefined) {
+    } else if (groups.space !== undefined || groups.heredoc !== undefined) {
       flush();
     } else if (groups.redirect === undefined) {
-      word = {
-        assignable: word?.assignable ?? groups.bare !== undefined,
-        text: (word?.text ?? "") + pieceText(groups),
-      };
+      word = extendWord(word, groups);
     } else {
       flush();
       current().push({
@@ -144,6 +155,86 @@ export const segmentsOf = (command: string): Segment[] => {
 };
 
 const basename = (word: string) => word.slice(word.lastIndexOf("/") + 1);
+
+const parseHeredoc = (operator: string): Heredoc => ({
+  delimiter: operator.replace(/^<<-?\s*/u, "").replaceAll(/['"\\]/gu, ""),
+  isLiteral: /['"\\]/u.test(operator),
+  stripsTabs: operator.startsWith("<<-"),
+});
+
+const countTextLines = (
+  lines: readonly string[],
+  heredocs: readonly Heredoc[]
+) => {
+  let count = 0;
+
+  for (const { delimiter, stripsTabs } of heredocs) {
+    const length = lines
+      .slice(count)
+      .findIndex(
+        (line) => (stripsTabs ? line.replace(/^\t+/u, "") : line) === delimiter
+      );
+
+    if (length === -1) {
+      return 0;
+    }
+
+    count += length + 1;
+  }
+
+  return count;
+};
+
+const startsShell = (line: string) =>
+  splitSegments(line)
+    .flat()
+    .some(({ text }) => text === "source" || SHELLS.has(basename(text)));
+
+const runnableText = (
+  line: string,
+  heredocs: readonly Heredoc[],
+  text: readonly string[]
+) => {
+  const expands =
+    heredocs.some(({ isLiteral }) => !isLiteral) &&
+    /\$\(|`/u.test(text.join("\n"));
+
+  return expands || startsShell(line) ? text : [];
+};
+
+const withoutHeredocText = (command: string): string => {
+  let heredocs: Heredoc[] = [];
+  let lineStart = 0;
+
+  for (const { groups = {}, index } of command.matchAll(PIECE)) {
+    if (groups.heredoc !== undefined) {
+      heredocs.push(parseHeredoc(groups.heredoc));
+    }
+
+    if (groups.separator === "\n") {
+      const lines = command.slice(index + 1).split("\n");
+      const count = countTextLines(lines, heredocs);
+
+      if (count > 0) {
+        const line = command.slice(lineStart, index);
+
+        return [
+          command.slice(0, index),
+          ...runnableText(line, heredocs, lines.slice(0, count)),
+          withoutHeredocText(lines.slice(count).join("\n")),
+        ].join("\n");
+      }
+
+      heredocs = [];
+      lineStart = index + 1;
+    }
+  }
+
+  return command;
+};
+
+export const segmentsOf = (command: string): Segment[] =>
+  splitSegments(withoutHeredocText(command));
 
 const disablesHooks = (token: Token) =>
   token.assignable &&
@@ -240,8 +331,9 @@ const inlineConfig = (option: string, next: string) => {
   return { setting: "", width: GIT_GLOBALS_WITH_VALUE.has(option) ? 2 : 1 };
 };
 
-const gitSkipsHooks = (args: readonly string[]) => {
+const parseGit = (args: readonly string[]) => {
   let index = 0;
+  let movesHooks = false;
 
   while (args[index]?.startsWith("-") === true) {
     const { setting, width } = inlineConfig(
@@ -249,14 +341,21 @@ const gitSkipsHooks = (args: readonly string[]) => {
       args[index + 1] ?? ""
     );
 
-    if (setsHooksPath(setting)) {
-      return true;
-    }
-
+    movesHooks ||= setsHooksPath(setting);
     index += width;
   }
 
   const [subcommand = "", ...rest] = args.slice(index);
+
+  return { movesHooks, rest, subcommand };
+};
+
+const gitSkipsHooks = (args: readonly string[]) => {
+  const { movesHooks, rest, subcommand } = parseGit(args);
+
+  if (movesHooks) {
+    return true;
+  }
 
   if (subcommand === "commit") {
     return commitSkipsHooks(rest);
@@ -318,3 +417,19 @@ const segmentSkipsHooks = (
 
 export const skipsHooks = (command: string): boolean =>
   segmentsOf(command).some((segment) => segmentSkipsHooks(segment, skipsHooks));
+
+export const makesCommit = (command: string): boolean =>
+  segmentsOf(command).some((segment) => {
+    const [program = "", ...args] = programWords(segment);
+    const name = basename(program);
+
+    if (name === "git") {
+      return parseGit(args).subcommand === "commit";
+    }
+
+    if (name === "eval") {
+      return makesCommit(args.join(" "));
+    }
+
+    return SHELLS.has(name) && makesCommit(nestedScript(args));
+  });
