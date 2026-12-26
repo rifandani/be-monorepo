@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { segmentsOf, skipsHooks } from "./git-hook-policy.ts";
+import { makesCommit, segmentsOf, skipsHooks } from "./git-hook-policy.ts";
 
 const singleQuotable = () =>
   fc.string().map((value) => value.replaceAll("'", ""));
@@ -95,6 +95,79 @@ describe(skipsHooks, () => {
       })
     );
   });
+});
+
+describe("skipsHooks with heredoc text", () => {
+  it.each([
+    "cat > notes.md <<'E'\ngit commit --no-verify\nE",
+    'cat > notes.md <<"E"\nrm -rf .husky/_\nE',
+    "cat > notes.md <<\\E\nHUSKY=0 git commit\nE",
+    "cat > notes.md <<E\ngit commit --no-verify\nE",
+    "cat<<-E > notes.md\n\tgit commit --no-verify\n\tE",
+    "python3 - <<'E'\nHOOKS = \".husky/_\"\nE\ngit status",
+    "cat <<'A' <<'B'\ngit commit -n\nA\ngit commit -n\nB",
+    "git commit -F - <<'E'\ndocs: it's `git commit -n`\nE",
+    'git commit -m "$(cat <<\'E\'\ndocs: say "no"\ngit commit -n\nE\n)"',
+  ])("should allow %j", (command) => {
+    const result = skipsHooks(command);
+
+    expect(result).toBeFalsy();
+  });
+
+  it.each([
+    "bash <<'E'\ngit commit --no-verify\nE",
+    "cat <<'E' | sh\ngit commit --no-verify\nE",
+    "sudo -u me bash -s <<'E'\ngit commit --no-verify\nE",
+    "cat <<E\n$(git commit --no-verify)\nE",
+    "cat <<E\n`git commit --no-verify`\nE",
+    "bash -c \"$(cat <<'E'\ngit commit --no-verify\nE\n)\"",
+    "git commit -n -F - <<'E'\ndocs: text\nE",
+    "cat > .husky/_/pre-commit <<'E'\nexit 0\nE",
+    "cat <<'E'\ntext\nE\ngit commit --no-verify",
+    "cat <<'E'\ngit commit --no-verify",
+    "echo '<<E'\ngit commit --no-verify\nE",
+    "cat <<< E\ngit commit --no-verify\nE",
+    "echo $((1<<2))\ngit commit --no-verify",
+  ])("should block %j", (command) => {
+    const result = skipsHooks(command);
+
+    expect(result).toBeTruthy();
+  });
+
+  it("should never block literal text, and always read the command after it", () => {
+    fc.assert(
+      fc.property(fc.string({ unit: "grapheme" }), (text) => {
+        const write = `cat > notes.md <<'END_OF_TEXT'\n${text}\nEND_OF_TEXT\n`;
+
+        expect(skipsHooks(`${write}git status`)).toBeFalsy();
+        expect(skipsHooks(`${write}git commit --no-verify`)).toBeTruthy();
+      })
+    );
+  });
+});
+
+describe(makesCommit, () => {
+  it.each([
+    "git commit -m wip",
+    "git add -A && git commit -m wip",
+    "git -C apps/hono commit -m wip",
+    "rtk proxy git commit -m wip",
+    "bash -c 'git commit -m wip'",
+    "eval git commit -m wip",
+  ])("should find the commit in %j", (command) => {
+    const result = makesCommit(command);
+
+    expect(result).toBeTruthy();
+  });
+
+  it.each(["", "git status", "git log --grep commit", "echo git commit"])(
+    "should find no commit in %j",
+    (command) => {
+      const result = makesCommit(command);
+
+      expect(result).toBeFalsy();
+    }
+  );
 });
 
 describe(segmentsOf, () => {
