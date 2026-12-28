@@ -13,7 +13,9 @@ export default defineConfig({
       "vendored/*.test.ts",
       "verify/*.test.ts",
     ],
+    isolate: false,
     name: "scripts",
+    pool: "threads",
     setupFiles: ["./vitest.setup.ts"],
   },
 });

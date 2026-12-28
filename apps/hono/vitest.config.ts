@@ -13,7 +13,9 @@ export default defineConfig({
     env: parsed,
     environment: "node",
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
+    isolate: false,
     name: "hono",
+    pool: "threads",
     setupFiles: ["./vitest.setup.ts"],
   },
 });

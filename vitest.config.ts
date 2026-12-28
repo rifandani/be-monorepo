@@ -3,9 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     fileParallelism: true,
-    isolate: false,
     passWithNoTests: false,
-    pool: "threads",
     projects: ["apps/hono", "apps/effect", "tools/lint", "scripts"],
     coverage: {
       provider: "v8",
