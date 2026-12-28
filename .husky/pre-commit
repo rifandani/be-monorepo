@@ -6,9 +6,28 @@ if [ -z "$STAGED_FILES" ]; then
   exit 0
 fi
 
+# A change to the lint setup, the compiler setup or the dependencies can cause a
+# problem in each file. A deleted file can break the files that import it.
+needs_full_lint() {
+  git diff --cached --name-only --no-renames | grep -Eq \
+    '(^|/)(package\.json|bun\.lock|tsconfig[^/]*\.json|ox(lint|fmt)\.config\.ts)$|^(tools/lint|packages/typescript-config)/' ||
+    git diff --cached --name-only --no-renames --diff-filter=D -- . ':!repos' | grep -Eq '\.[cm]?[jt]sx?$'
+}
+
+# Type errors in the files that import a staged file are found by `bun lint`,
+# which CI runs on the full repository.
+lint_staged() {
+  if needs_full_lint; then
+    bun lint:fix
+  else
+    git diff --cached --name-only -z --diff-filter=ACMR -- . ':!repos' |
+      xargs -0 -r bun lint:fix --no-error-on-unmatched-pattern
+  fi
+}
+
 # Run ultracite + fallow fix concurrently (both start before either is awaited)
 (
-  bun lint:fix
+  lint_staged
 ) &
 ULTRACITE_PID=$!
 
