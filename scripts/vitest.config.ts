@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 
+import { maxWorkers } from "../vitest.workers.ts";
+
 export default defineConfig({
   test: {
     environment: "node",
@@ -14,6 +16,7 @@ export default defineConfig({
       "verify/*.test.ts",
     ],
     isolate: false,
+    maxWorkers,
     name: "scripts",
     pool: "threads",
     setupFiles: ["./vitest.setup.ts"],

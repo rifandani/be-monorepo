@@ -39,11 +39,9 @@ const write = (repo: string, name: string, content: string): void => {
   writeFileSync(file, content);
 };
 
-const commitAll = (repo: string, message: string): string => {
+const commitAll = (repo: string, message: string): void => {
   git(repo, "add", "--all");
   git(repo, "commit", "-q", "-m", message);
-
-  return git(repo, "rev-parse", "HEAD");
 };
 
 const createRepo = (repo: string): void => {
@@ -51,6 +49,15 @@ const createRepo = (repo: string): void => {
   git(repo, "init", "-q", "-b", "main");
   git(repo, "config", "user.name", "Test");
   git(repo, "config", "user.email", "test@example.com");
+  git(repo, "config", "maintenance.auto", "false");
+};
+
+const update = (url = upstream) =>
+  updateVendored({ prefix: PREFIX, repo: { branch: "main", url }, root });
+
+const useFolder = (parent: string, rootName: string): void => {
+  upstream = path.join(parent, "upstream");
+  root = path.join(parent, rootName);
 };
 
 const createTemplate = (): string => {
@@ -68,24 +75,21 @@ const createTemplate = (): string => {
   write(rootRepo, "apps/a.ts", "app\n");
   commitAll(rootRepo, "first");
 
+  cpSync(rootRepo, path.join(parent, "vendored"), { recursive: true });
+  useFolder(parent, "vendored");
+  update();
+
   return parent;
 };
 
-const update = (url = upstream) =>
-  updateVendored({ prefix: PREFIX, repo: { branch: "main", url }, root });
-
 const squashMergeUpdate = (): void => {
-  git(root, "switch", "-q", "-c", "bump");
   update();
-  git(root, "switch", "-q", "main");
-  git(root, "merge", "-q", "--squash", "bump");
-  git(root, "commit", "-q", "-m", "chore: bump deps");
+  git(root, "commit", "-q", "--amend", "-m", "chore: bump deps");
 };
 
-const state = () => ({
-  head: git(root, "rev-parse", "HEAD"),
-  status: git(root, "status", "--porcelain"),
-});
+const headAndChanges = () => git(root, "status", "--porcelain=v2", "--branch");
+
+const changes = () => git(root, "status", "--porcelain");
 
 const vendoredTree = () => git(root, "rev-parse", `HEAD:${PREFIX}`);
 const upstreamTree = () => git(upstream, "rev-parse", "HEAD^{tree}");
@@ -98,8 +102,7 @@ describe(updateVendored, () => {
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), "update-vendored-"));
     cpSync(template, folder, { recursive: true });
-    upstream = path.join(folder, "upstream");
-    root = path.join(folder, "monorepo");
+    useFolder(folder, "monorepo");
   });
 
   afterEach(() => {
@@ -115,49 +118,7 @@ describe(updateVendored, () => {
 
     expect(result.status).toBe("updated");
     expect(vendoredTree()).toBe(upstreamTree());
-    expect(state().status).toBe("");
-  });
-
-  it("should update after a squash merge that lost the record of the last update", () => {
-    update();
-    write(upstream, "a.ts", "two\n");
-    commitAll(upstream, "upstream 2");
-    squashMergeUpdate();
-    write(root, "apps/a.ts", "app 2\n");
-    commitAll(root, "later work");
-    write(upstream, "a.ts", "three\n");
-    write(upstream, "new.ts", "new\n");
-    rmSync(path.join(upstream, "old.ts"));
-    const target = commitAll(upstream, "upstream 3");
-
-    const result = update();
-
-    expect(result).toStrictEqual({ status: "updated", target });
-    expect(vendoredTree()).toBe(upstreamTree());
-    expect(state().status).toBe("");
-    expect(existsSync(path.join(root, PREFIX, "old.ts"))).toBeFalsy();
-    expect(readFileSync(path.join(root, "apps/a.ts"), "utf-8")).toBe("app 2\n");
-  });
-
-  it("should make no commit when the copy is equal to upstream", () => {
-    update();
-    const before = state();
-
-    const result = update();
-
-    expect(result.status).toBe("current");
-    expect(state()).toStrictEqual(before);
-  });
-
-  it("should replace a local edit of the vendored copy", () => {
-    update();
-    write(root, `${PREFIX}/a.ts`, "local edit\n");
-    commitAll(root, "edit the copy");
-
-    const result = update();
-
-    expect(result.status).toBe("updated");
-    expect(vendoredTree()).toBe(upstreamTree());
+    expect(changes()).toBe("");
   });
 
   it("should keep a vendored file that the monorepo ignores", () => {
@@ -169,7 +130,7 @@ describe(updateVendored, () => {
     update();
 
     expect(vendoredTree()).toBe(upstreamTree());
-    expect(state().status).toBe("");
+    expect(changes()).toBe("");
   });
 
   it("should leave out the package manifests and keep all the other files", () => {
@@ -191,28 +152,82 @@ describe(updateVendored, () => {
 
   it("should refuse a working tree that is not clean and keep its changes", () => {
     write(root, "apps/a.ts", "not committed\n");
-    const before = state();
+    const before = headAndChanges();
 
     expect(() => update()).toThrow("the working tree is not clean");
 
-    expect(state()).toStrictEqual(before);
-  });
-
-  it("should change nothing when upstream does not answer", () => {
-    update();
-    const before = state();
-
-    expect(() => update(path.join(folder, "absent"))).toThrow("ls-remote");
-
-    expect(state()).toStrictEqual(before);
+    expect(headAndChanges()).toStrictEqual(before);
   });
 
   it("should change nothing when upstream does not have the branch", () => {
     git(upstream, "branch", "-m", "trunk");
-    const before = state();
+    const before = headAndChanges();
 
     expect(() => update()).toThrow("cannot resolve main");
 
-    expect(state()).toStrictEqual(before);
+    expect(headAndChanges()).toStrictEqual(before);
+  });
+
+  describe("with a vendored copy", () => {
+    beforeEach(() => {
+      useFolder(folder, "vendored");
+    });
+
+    it("should make no commit when the copy is equal to upstream", () => {
+      const before = headAndChanges();
+
+      const result = update();
+
+      expect(result.status).toBe("current");
+      expect(headAndChanges()).toStrictEqual(before);
+    });
+
+    it("should replace a local edit of the vendored copy", () => {
+      write(root, `${PREFIX}/a.ts`, "local edit\n");
+      commitAll(root, "edit the copy");
+
+      const result = update();
+
+      expect(result.status).toBe("updated");
+      expect(vendoredTree()).toBe(upstreamTree());
+    });
+
+    it("should change nothing when upstream does not answer", () => {
+      const before = headAndChanges();
+
+      expect(() => update(path.join(folder, "absent"))).toThrow("ls-remote");
+
+      expect(headAndChanges()).toStrictEqual(before);
+    });
+
+    describe("after a squash merge that lost the record of the last update", () => {
+      beforeEach(() => {
+        write(upstream, "a.ts", "two\n");
+        commitAll(upstream, "upstream 2");
+        squashMergeUpdate();
+        write(root, "apps/a.ts", "app 2\n");
+        commitAll(root, "later work");
+      });
+
+      it("should update", () => {
+        write(upstream, "a.ts", "three\n");
+        write(upstream, "new.ts", "new\n");
+        rmSync(path.join(upstream, "old.ts"));
+        commitAll(upstream, "upstream 3");
+
+        const result = update();
+
+        expect(result).toStrictEqual({
+          status: "updated",
+          target: git(upstream, "rev-parse", "HEAD"),
+        });
+        expect(vendoredTree()).toBe(upstreamTree());
+        expect(changes()).toBe("");
+        expect(existsSync(path.join(root, PREFIX, "old.ts"))).toBeFalsy();
+        expect(readFileSync(path.join(root, "apps/a.ts"), "utf-8")).toBe(
+          "app 2\n"
+        );
+      });
+    });
   });
 });

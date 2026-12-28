@@ -5,8 +5,10 @@ import { HTTPError, TimeoutError } from "ky";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { app } from "#app/app.ts";
+import { createApp } from "#app/app.ts";
 import { ENV } from "#shared/constants/env.ts";
+
+const app = await createApp();
 
 const logLevels: string[] = [];
 
