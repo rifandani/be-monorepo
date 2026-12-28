@@ -29,6 +29,12 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+# A new push to a PR makes its older run useless. Each run on `main` has its
+# own group and always completes, because each commit there needs a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   FORCE_COLOR: "1"
 
