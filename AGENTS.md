@@ -14,8 +14,7 @@ Read [product.md](product.md) before you plan, scope or triage a feature.
 
 ## Checks
 
-- After an edit to TypeScript, run `bun run test --since-last-run`. It runs only the tests that the edit affects. The first run in a checkout runs all the tests.
+- After an edit to TypeScript, run `bun run test --since-last-run`.
 - The exit code 1 with `No changed files found` means that no test was selected, not that a test failed. Run `bun run test`.
-- After an edit to the root `package.json` or to a file that tests read as data (`.tla`, `.cfg`, `.yml`, `env.example`), run `bun run test`. The selection does not see these files.
+- After an edit to the root `package.json` or to a file that tests read as data (`.tla`, `.cfg`, `.yml`, `env.example`), run `bun run test`.
 - Use `bun run test --last-failed` only to retry a known failure.
-- Before you finish, these must pass: `bun lint`, `bun run check:docs`, `bun run check:all`, `bun typerange` and `bun run test:cov` (the full suite with the coverage gate). For the other checks, see [docs/testing.md](docs/testing.md).
