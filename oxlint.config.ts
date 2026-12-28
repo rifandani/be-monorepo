@@ -14,6 +14,12 @@ const PARENT_IMPORT = {
   message: "Import across folders through the #* subpath import (ADR-0003).",
 };
 
+const PLATFORM_NODE_BARREL = {
+  name: "@effect/platform-node",
+  message:
+    "The barrel loads the Redis client at startup. Import the module, for example @effect/platform-node/NodeHttpServer.",
+};
+
 const TIME_AND_RANDOMNESS_READS = [
   ["Date", "now", "Read the time through `Clock` or `DateTime` from Effect."],
   ["Math", "random", "Read random values through `Random` from Effect."],
@@ -122,6 +128,7 @@ export default defineConfig({
     "no-restricted-imports": [
       "error",
       {
+        paths: [PLATFORM_NODE_BARREL],
         patterns: [REPOS_IMPORT],
       },
     ],
@@ -202,7 +209,10 @@ export default defineConfig({
       rules: {
         "no-restricted-imports": [
           "error",
-          { patterns: [PARENT_IMPORT, REPOS_IMPORT] },
+          {
+            paths: [PLATFORM_NODE_BARREL],
+            patterns: [PARENT_IMPORT, REPOS_IMPORT],
+          },
         ],
       },
     },

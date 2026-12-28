@@ -6,6 +6,7 @@ import {
   API_CATALOG_PATH,
   LINKSET,
   LLMS_PATH,
+  REFERENCE_PATH,
   ROBOTS_PATH,
 } from "#features/discovery/api.ts";
 import { DISCOVERY_CACHE_CONTROL } from "#features/discovery/documents.ts";
@@ -63,7 +64,7 @@ describe("agent discovery routes", () => {
     assert.strictEqual(response.headers.get("content-type"), LINKSET);
   });
 
-  it.each([LLMS_PATH, ROBOTS_PATH, API_CATALOG_PATH])(
+  it.each([LLMS_PATH, ROBOTS_PATH, API_CATALOG_PATH, REFERENCE_PATH])(
     "should let caches keep %s",
     async (path) => {
       const response = await get(path);
@@ -75,7 +76,7 @@ describe("agent discovery routes", () => {
     }
   );
 
-  it.each([LLMS_PATH, ROBOTS_PATH, API_CATALOG_PATH])(
+  it.each([LLMS_PATH, ROBOTS_PATH, API_CATALOG_PATH, REFERENCE_PATH])(
     "should not put the language cookie of one client in a shared cache with %s",
     async (path) => {
       const response = await handler(

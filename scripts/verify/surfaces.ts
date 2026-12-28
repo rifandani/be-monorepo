@@ -290,7 +290,7 @@ const DISCOVERY: Surface = {
       request: { method: "GET", path: "/openapi/docs" },
       expected: {
         status: 200,
-        headers: { "content-type": "text/html" },
+        headers: { "content-type": "text/html", ...CACHED },
         bodyIncludes: [
           "<title>@workspace/effect</title>",
           'id="api-reference-container"',
