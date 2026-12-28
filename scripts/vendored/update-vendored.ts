@@ -19,6 +19,16 @@ interface UpdateResult {
   readonly target: string;
 }
 
+const PACKAGE_MANIFESTS = [
+  "bun.lock",
+  "bun.lockb",
+  "npm-shrinkwrap.json",
+  "package-lock.json",
+  "package.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+] as const;
+
 type Git = (args: readonly string[], indexFile?: string) => string;
 
 const gitIn =
@@ -63,6 +73,18 @@ const replaceFolder = (git: Git, prefix: string, target: string): string => {
       index
     );
     git(["read-tree", `--prefix=${prefix}/`, target], index);
+    git(
+      [
+        "rm",
+        "-r",
+        "-q",
+        "--cached",
+        "--ignore-unmatch",
+        "--",
+        ...PACKAGE_MANIFESTS.map((name) => `:(glob)${prefix}/**/${name}`),
+      ],
+      index
+    );
 
     return git(["write-tree"], index);
   } finally {

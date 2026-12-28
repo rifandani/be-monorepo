@@ -172,6 +172,23 @@ describe(updateVendored, () => {
     expect(state().status).toBe("");
   });
 
+  it("should leave out the package manifests and keep all the other files", () => {
+    write(upstream, "package.json", "{}\n");
+    write(upstream, "pnpm-lock.yaml", "\n");
+    write(upstream, "packages/a/package.json", "{}\n");
+    write(upstream, "packages/a/package.json.ts", "kept\n");
+    write(upstream, "packages/a/yarn.lock", "\n");
+    commitAll(upstream, "upstream 2");
+
+    update();
+
+    expect(
+      git(root, "ls-tree", "-r", "--name-only", `HEAD:${PREFIX}`).split("\n")
+    ).toStrictEqual(["a.ts", "old.ts", "packages/a/package.json.ts"]);
+    expect(existsSync(path.join(root, "package.json"))).toBeTruthy();
+    expect(update().status).toBe("current");
+  });
+
   it("should refuse a working tree that is not clean and keep its changes", () => {
     write(root, "apps/a.ts", "not committed\n");
     const before = state();
