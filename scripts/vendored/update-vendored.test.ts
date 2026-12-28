@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,12 +11,21 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 
 import { updateVendored } from "./update-vendored.ts";
 
 const PREFIX = "repos/lib";
 
+let template = "";
 let folder = "";
 let root = "";
 let upstream = "";
@@ -36,14 +46,29 @@ const commitAll = (repo: string, message: string): string => {
   return git(repo, "rev-parse", "HEAD");
 };
 
-const createRepo = (name: string): string => {
-  const repo = path.join(folder, name);
+const createRepo = (repo: string): void => {
   mkdirSync(repo);
   git(repo, "init", "-q", "-b", "main");
   git(repo, "config", "user.name", "Test");
   git(repo, "config", "user.email", "test@example.com");
+};
 
-  return repo;
+const createTemplate = (): string => {
+  const parent = mkdtempSync(path.join(tmpdir(), "update-vendored-template-"));
+  const upstreamRepo = path.join(parent, "upstream");
+  const rootRepo = path.join(parent, "monorepo");
+
+  createRepo(upstreamRepo);
+  write(upstreamRepo, "a.ts", "one\n");
+  write(upstreamRepo, "old.ts", "old\n");
+  commitAll(upstreamRepo, "upstream 1");
+
+  createRepo(rootRepo);
+  write(rootRepo, "package.json", "{}\n");
+  write(rootRepo, "apps/a.ts", "app\n");
+  commitAll(rootRepo, "first");
+
+  return parent;
 };
 
 const update = (url = upstream) =>
@@ -66,20 +91,23 @@ const vendoredTree = () => git(root, "rev-parse", `HEAD:${PREFIX}`);
 const upstreamTree = () => git(upstream, "rev-parse", "HEAD^{tree}");
 
 describe(updateVendored, () => {
+  beforeAll(() => {
+    template = createTemplate();
+  });
+
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), "update-vendored-"));
-    upstream = createRepo("upstream");
-    write(upstream, "a.ts", "one\n");
-    write(upstream, "old.ts", "old\n");
-    commitAll(upstream, "upstream 1");
-    root = createRepo("monorepo");
-    write(root, "package.json", "{}\n");
-    write(root, "apps/a.ts", "app\n");
-    commitAll(root, "first");
+    cpSync(template, folder, { recursive: true });
+    upstream = path.join(folder, "upstream");
+    root = path.join(folder, "monorepo");
   });
 
   afterEach(() => {
     rmSync(folder, { force: true, recursive: true });
+  });
+
+  afterAll(() => {
+    rmSync(template, { force: true, recursive: true });
   });
 
   it("should add a repository that is not vendored yet", () => {

@@ -4,7 +4,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.ts"],
+    isolate: false,
     name: "tooling",
+    pool: "threads",
     setupFiles: ["./vitest.setup.ts"],
   },
 });

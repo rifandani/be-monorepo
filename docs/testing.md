@@ -25,6 +25,8 @@ CI also runs checks that have no `package.json` command, all on rung 1: zizmor o
 
 Nothing runs on rung 6 yet. `dast.yml` is the only deployed check in CI, and it scans nothing until a production URL is set. To check a deployed `effect` app by hand, give its URL to `bun verify:effect`.
 
+Vitest does not give the root options `isolate` and `pool` to the projects. Set them in the `vitest.config.ts` of each project. All the projects use `isolate: false`, thus the test files in one worker share module state.
+
 ## `verify:effect`
 
 `bun verify:effect` starts the real Node entry point of the `effect` app on a free port, checks it from outside, and stops the app. It also runs the real CLI. It needs no env file, no database and no Telemetry Backend. The exit code is not 0 when a check fails.
