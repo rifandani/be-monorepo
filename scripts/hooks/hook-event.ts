@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { parsePayload } from "./hook-payload.ts";
 
 export interface HookAnswer {
   readonly exitCode: number;
@@ -14,17 +14,11 @@ interface HookOutput {
 
 export const SILENT: HookAnswer = { exitCode: 0, stderr: "", stdout: "" };
 
-const CursorEvent = Schema.Struct({
-  hook_event_name: Schema.Literals(["postToolUse", "preToolUse"]),
-});
+export const isCursorToolEvent = (raw: string): boolean => {
+  const { hook_event_name: event } = parsePayload(raw);
 
-const decodeCursorEvent = Schema.decodeUnknownOption(
-  Schema.fromJsonString(CursorEvent),
-  { errors: "all" }
-);
-
-export const isCursorToolEvent = (raw: string): boolean =>
-  Option.isSome(decodeCursorEvent(raw));
+  return event === "postToolUse" || event === "preToolUse";
+};
 
 export const giveAnswer = (
   { exitCode, stderr, stdout }: HookAnswer,
