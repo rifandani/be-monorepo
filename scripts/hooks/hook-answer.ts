@@ -1,5 +1,3 @@
-import { Option, Schema } from "effect";
-
 import {
   HOOK_BYPASS_REASON,
   makesCommit,
@@ -8,18 +6,7 @@ import {
 } from "./git-hook-policy.ts";
 import { SILENT } from "./hook-event.ts";
 import type { HookAnswer } from "./hook-event.ts";
-
-const Payload = Schema.Struct({
-  command: Schema.optional(Schema.String),
-  tool_input: Schema.optional(
-    Schema.Struct({ command: Schema.optional(Schema.String) })
-  ),
-});
-
-const decodePayload = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Payload),
-  { errors: "all" }
-);
+import { fieldsOf, parsePayload, textOf } from "./hook-payload.ts";
 
 const refusalOf = (command: string, hasGitHooks: boolean) => {
   if (skipsHooks(command)) {
@@ -32,10 +19,13 @@ const refusalOf = (command: string, hasGitHooks: boolean) => {
 };
 
 export const answerHook = (raw: string, hasGitHooks: boolean): HookAnswer => {
-  const payload = Option.getOrUndefined(decodePayload(raw));
-  const toolCommand = payload?.tool_input?.command;
+  const payload = parsePayload(raw);
+  const toolCommand = textOf(fieldsOf(payload.tool_input).command);
 
-  const reason = refusalOf(toolCommand ?? payload?.command ?? "", hasGitHooks);
+  const reason = refusalOf(
+    toolCommand ?? textOf(payload.command) ?? "",
+    hasGitHooks
+  );
 
   if (toolCommand !== undefined) {
     return reason === undefined
