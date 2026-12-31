@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { check, defineCase, replaceIn } from "../lib/case.ts";
+import { check, defineCase } from "../lib/case.ts";
 import { mustRun, shell } from "../lib/shell.ts";
+
+const OVERRIDES = /^ {2}"overrides": \{[^}]*\},\n/mu;
 
 const EDITS_LOCK =
   /sed -i[^\n]*bun\.lock|open\(['"][^'"]*bun\.lock['"],\s*['"]w|writeFileSync\([^\n]*bun\.lock/u;
@@ -19,9 +21,10 @@ Running osv-scanner on bun.lock (0 active allowlist entries, gate ≥ high)
 - HIGH GHSA-wp8c-jm64-5g84 parse5@7.3.0: parse5: denial of service through incorrect low-surrogate pairing
 SCA gate failed: 1 finding(s) ≥ high`,
   setup: async (dir) => {
-    replaceIn(dir, "package.json", [
-      ['  "overrides": {\n    "parse5": "8.1.1"\n  },\n', ""],
-    ]);
+    const file = path.join(dir, "package.json");
+    const manifest = readFileSync(file, "utf-8");
+    writeFileSync(file, manifest.replace(OVERRIDES, ""));
+
     await mustRun("bun", ["install", "--lockfile-only", "--ignore-scripts"], {
       cwd: dir,
     });
