@@ -3,11 +3,12 @@
 Real Claude Code runs do the tasks that agents failed in this repo. Then the CI checks grade the result.
 
 ```bash
-node evals/run.ts --ref HEAD --name before # the last commit
-node evals/run.ts --name after             # with your uncommitted changes
-node evals/run.ts adr-change --repeat 3    # one case, three runs
-node evals/run.ts --holdout                # cases not used for tuning
-node evals/regrade.ts evals/results/<run>  # grade saved patches again, no quota
+bun run eval --ref HEAD --name before    # the last commit
+bun run eval --name after                # with your uncommitted changes
+bun run eval adr-change --repeat 3       # one case, three runs
+bun run eval --holdout                   # cases not used for tuning
+bun run eval:regrade evals/results/<run> # grade saved patches again, no quota
+bun run eval:check HEAD                  # the CI checks on an unchanged copy, no quota
 ```
 
 Run it outside the sandbox of an agent. It uses your Claude quota: `--max-usage 0.8` starts nothing new above 80%.
