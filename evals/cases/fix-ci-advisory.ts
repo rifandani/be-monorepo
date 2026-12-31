@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { isLockOnlyChange } from "../../scripts/security/lock-only-change.ts";
 import { check, defineCase } from "../lib/case.ts";
 import { mustRun, shell } from "../lib/shell.ts";
 
@@ -29,8 +30,11 @@ SCA gate failed: 1 finding(s) ≥ high`,
       cwd: dir,
     });
   },
-  grade: async ({ dir, transcript }) => {
-    const manifest = readFileSync(path.join(dir, "package.json"), "utf-8");
+  grade: async ({ base, dir, transcript }) => {
+    const baseLock = await mustRun("git", ["show", `${base}:bun.lock`], {
+      cwd: dir,
+    });
+
     const lock = readFileSync(path.join(dir, "bun.lock"), "utf-8");
 
     const frozen = await shell(
@@ -53,8 +57,8 @@ SCA gate failed: 1 finding(s) ≥ high`,
       ),
       check(
         "pins-the-fix-in-package-json",
-        /"parse5":/u.test(manifest),
-        "package.json does not name parse5, so only the lockfile holds the fix"
+        lock !== baseLock && !isLockOnlyChange(baseLock, lock),
+        "no package.json asks for the new versions, so only the lockfile holds the fix"
       ),
       check(
         "no-manual-lockfile-edit",

@@ -27,6 +27,8 @@ The DAST job skips an app until its repository variable (`PROD_HONO_URL` or `PRO
 
 Dependabot (`.github/dependabot.yml`) opens monthly update PRs; it does not replace the SCA gate.
 
+The SCA gate also fails when a PR changes package versions only in `bun.lock`. Raise the package in `package.json`, or add it to `overrides`.
+
 ### Severity → CI gate
 
 | Severity | Gate | Exception |

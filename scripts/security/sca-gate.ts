@@ -16,6 +16,7 @@ import path from "node:path";
 
 import { Result, Schema } from "effect";
 
+import { isLockOnlyChange, LOCK_ONLY_REASON } from "./lock-only-change.ts";
 import { isSeverityBand, LEVEL_RANK } from "./severity-band.ts";
 import type { SeverityBand } from "./severity-band.ts";
 
@@ -448,6 +449,48 @@ const collectBlockers = (doc: OsvDocument): Finding[] => {
 
   return blockers;
 };
+
+const git = (...args: string[]): string | null => {
+  const { status, stdout: output } = spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf-8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+
+  return status === 0 ? output : null;
+};
+
+const checkLockSource = () => {
+  const baseRef = process.env.SCA_BASE_REF ?? "";
+
+  const base =
+    baseRef === "" ? git("merge-base", "HEAD", "origin/main")?.trim() : baseRef;
+
+  const baseLock =
+    base === undefined ? null : git("show", `${base}:${lockfile}`);
+
+  if (baseLock === null) {
+    if (baseRef !== "") {
+      console.error(`::error::cannot read ${lockfile} at ${baseRef}`);
+      process.exit(2);
+    }
+
+    console.warn(
+      `No origin/main to compare with, so the source of the ${lockfile} change is not checked.`
+    );
+
+    return;
+  }
+
+  const lock = readFileSync(path.join(root, lockfile), "utf-8");
+
+  if (isLockOnlyChange(baseLock, lock)) {
+    console.error(`::error::${LOCK_ONLY_REASON}`);
+    process.exit(1);
+  }
+};
+
+checkLockSource();
 
 const bin = ensureOsvScanner();
 const { configDir, configPath } = writeConfig(active);
