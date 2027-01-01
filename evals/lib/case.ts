@@ -2,7 +2,6 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Grade } from "./gates.ts";
-import { mustRun } from "./shell.ts";
 import type { Transcript } from "./transcript.ts";
 
 interface Outcome {
@@ -54,21 +53,4 @@ export const remove = (dir: string, ...files: string[]) => {
   for (const file of files) {
     rmSync(path.join(dir, file));
   }
-};
-
-const changeSince = async ({ base, dir }: Outcome, ...files: string[]) =>
-  mustRun("git", ["diff", "--unified=0", base, "--", ...files], {
-    cwd: dir,
-  });
-
-export const addedLines = async (outcome: Outcome, ...files: string[]) => {
-  await mustRun("git", ["add", "--all", "--intent-to-add"], {
-    cwd: outcome.dir,
-  });
-  const diff = await changeSince(outcome, ...files);
-
-  return diff
-    .split("\n")
-    .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
-    .map((line) => line.slice(1));
 };

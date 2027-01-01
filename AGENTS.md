@@ -9,8 +9,8 @@ Read [product.md](product.md) before you plan, scope or triage a feature.
 ## Docs
 
 - Domain terms: [GLOSSARY-MAP.md](GLOSSARY-MAP.md). Use its terms in names, tests and issues.
-- Decisions: `docs/adr/` and `<workspace>/docs/adr/`. If your change contradicts an ADR, say so. When a decision changes, edit its ADR in place: keep the file name, and write no new ADR and no "superseded", even if a skill says to.
-- Issues: GitHub Issues through `gh` ([docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)). Run each `gh` command alone in its Bash call. In a loop, a pipe, or joined with `;` or `&&`, it runs in the sandbox and fails with an `x509` error.
+- Decisions: `docs/adr/` and `<workspace>/docs/adr/`. If your change contradicts an ADR, say so.
+- Issues: GitHub Issues through `gh` ([docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)). Give each `gh` command its own Bash call, and add `-R rifandani/be-monorepo`. Do not put it in a loop, a pipe, or a line with `;` or `&&`: the sandbox then blocks it (`x509`). To read many issues, use one `gh issue list --state all --json number,title,body,labels,comments`, and filter with `--jq`.
 
 ## Checks
 

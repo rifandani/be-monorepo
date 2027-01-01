@@ -5,7 +5,7 @@ Real Claude Code runs do the tasks that agents failed in this repo. Then the CI 
 ```bash
 bun run eval --ref HEAD --name before    # the last commit
 bun run eval --name after                # with your uncommitted changes
-bun run eval adr-change --repeat 3       # one case, three runs
+bun run eval fix-ci-advisory --repeat 3  # one case, three runs
 bun run eval --holdout                   # cases not used for tuning
 bun run eval:regrade evals/results/<run> # grade saved patches again, no quota
 bun run eval:check HEAD                  # the CI checks on an unchanged copy, no quota
