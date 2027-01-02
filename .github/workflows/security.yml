@@ -46,6 +46,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -69,7 +71,11 @@ jobs:
           chmod +x /usr/local/bin/osv-scanner
           osv-scanner --version
 
+      # The checkout of a PR is a merge commit, and `HEAD^1` is the tip of the
+      # base branch. A fix that is only in bun.lock fails before the scan.
       - name: SCA gate (high+; timed allowlist)
+        env:
+          SCA_BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'HEAD' }}
         run: node scripts/security/sca-gate.ts
 
   sast:

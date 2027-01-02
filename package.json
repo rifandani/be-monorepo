@@ -56,6 +56,9 @@
     "test:cov": "vitest run --coverage",
     "test:mutate": "stryker run",
     "test:mutate:inc": "stryker run --incremental",
+    "eval": "node evals/run.ts",
+    "eval:check": "node evals/check.ts",
+    "eval:regrade": "node evals/regrade.ts",
     "typerange": "bun run --parallel hono:typerange effect:typerange",
     "hono": "bun --elide-lines=0 --filter @workspace/hono",
     "hono:typerange": "bun hono typerange",
@@ -92,7 +95,8 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "parse5": "8.1.1"
+    "parse5": "8.1.1",
+    "ws": "8.23.4"
   },
   "engines": {
     "node": ">=26.0.0"

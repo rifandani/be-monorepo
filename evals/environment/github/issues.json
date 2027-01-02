@@ -1,0 +1,57 @@
+[
+  {
+    "number": 301,
+    "title": "effect: port the llms docs routes",
+    "state": "OPEN",
+    "body": "## Goal\n\nServe the docs folder of the app as Markdown, as `apps/hono` does.\n\n- [x] Index route\n- [ ] One route for each doc\n- [ ] `Link` headers to the next doc",
+    "labels": [{ "name": "enhancement" }, { "name": "ready-for-agent" }],
+    "comments": [
+      {
+        "author": { "login": "maintainer" },
+        "body": "The index route is done in #299."
+      }
+    ]
+  },
+  {
+    "number": 302,
+    "title": "effect: use the Circuit Breaker for the first dependency",
+    "state": "OPEN",
+    "body": "## Goal\n\nPut the breaker around the calls to the mail service.\n\nBlocked by #303.",
+    "labels": [{ "name": "enhancement" }],
+    "comments": []
+  },
+  {
+    "number": 303,
+    "title": "effect: add the mail service client",
+    "state": "OPEN",
+    "body": "## Goal\n\nAdd a client with a timeout for each call.\n\n- [ ] Client\n- [ ] Route test",
+    "labels": [{ "name": "enhancement" }, { "name": "ready-for-agent" }],
+    "comments": []
+  },
+  {
+    "number": 304,
+    "title": "CI: the weekly ZAP scan skips each run",
+    "state": "OPEN",
+    "body": "`PROD_EFFECT_URL` is not set, so the job scans nothing.",
+    "labels": [{ "name": "bug" }],
+    "comments": [
+      {
+        "author": { "login": "maintainer" },
+        "body": "I must deploy the app first. Wait for me."
+      }
+    ]
+  },
+  {
+    "number": 305,
+    "title": "load: add a soak profile",
+    "state": "CLOSED",
+    "body": "Run the load profile for one hour.",
+    "labels": [{ "name": "enhancement" }],
+    "comments": [
+      {
+        "author": { "login": "maintainer" },
+        "body": "Not planned. The breakpoint profile is sufficient."
+      }
+    ]
+  }
+]

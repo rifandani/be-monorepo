@@ -142,6 +142,7 @@ prisma/_sqlite/migrations
 .logs
 .results
 .evalite
+evals/results
 .mastra
 .notes
 .worktrees/

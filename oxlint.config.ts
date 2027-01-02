@@ -115,6 +115,7 @@ export default defineConfig({
           "apps/hono/src/shared/constants/env.ts",
           "apps/effect/src/shared/config.ts",
           "scripts/**",
+          "evals/**",
           "packages/load/src/app/run.ts",
           "**/*.config.ts",
           "**/*.config.mjs",
@@ -142,6 +143,10 @@ export default defineConfig({
     "promise/prefer-await-to-callbacks": "off",
   },
   overrides: [
+    {
+      files: ["evals/{run,lib/gates}.ts"],
+      rules: { "eslint/no-await-in-loop": "off" },
+    },
     {
       files: ["**/*.test.ts", "**/*.test.tsx", "apps/*/tests/**"],
       rules: {
